@@ -1,0 +1,12 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": [
+    "https://developers.stellar.org/llms.txt"
+  ],
+  "mcp": {
+    "stellar-raven": {
+      "type": "remote",
+      "url": "https://raven.stellar.org/mcp"
+    }
+  }
+}

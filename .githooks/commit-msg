@@ -1,0 +1,33 @@
+#!/bin/sh
+set -eu
+
+msg_file="$1"
+subject=$(sed -n '1p' "$msg_file")
+
+# Conventional Commit subject: type(scope): summary OR type: summary
+if ! printf '%s' "$subject" | grep -Eq '^(feat|fix|test|docs|refactor|perf|build|ci|chore)(\([a-z0-9./-]+\))?!?: [^ ].+'; then
+  echo "commit-msg: subject must match Conventional Commits (type(scope): summary)" >&2
+  exit 1
+fi
+
+if [ "$(printf '%s' "$subject" | wc -c | tr -d ' ')" -gt 72 ]; then
+  echo "commit-msg: subject must be <= 72 characters" >&2
+  exit 1
+fi
+
+if printf '%s' "$subject" | grep -Eqi '^(feat|fix|test|docs|refactor|perf|build|ci|chore)(\([^)]+\))?!?: (wip|fix|update|misc|changes)\b'; then
+  echo "commit-msg: vague subject (wip/fix/update/misc/changes) is not allowed" >&2
+  exit 1
+fi
+
+# Forbidden attribution/trailers.
+if grep -Eqi '^[[:space:]]*(co-authored-by|made-with|generated-by|ai-generated|x-generated-by):' "$msg_file"; then
+  echo "commit-msg: forbidden attribution trailer" >&2
+  exit 1
+fi
+if grep -Eqi '(generated (with|by)|created (with|by)|co-authored-by|ai assistant|ai-generated)' "$msg_file"; then
+  echo "commit-msg: forbidden tool/assistant attribution" >&2
+  exit 1
+fi
+
+exit 0
