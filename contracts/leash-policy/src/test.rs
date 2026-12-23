@@ -1,0 +1,310 @@
+#![cfg(test)]
+
+extern crate std;
+
+use soroban_sdk::{
+    contract, contractimpl,
+    testutils::{Address as _, Ledger},
+    Address, Env, IntoVal, Map, Symbol, Vec,
+};
+
+use crate::types::{
+    AssetConfig, ContextRule, ContextRuleType, InstallParams, MerchantConfig, OracleAsset,
+    OracleSource, PriceData, Signer,
+};
+use crate::{LeashPolicy, LeashPolicyClient};
+
+#[contract]
+struct MockOracle;
+
+#[contractimpl]
+impl MockOracle {
+    pub fn lastprice(_e: Env, _asset: OracleAsset) -> PriceData {
+        PriceData {
+            price: 100_000_000,
+            timestamp: 1_000,
+        }
+    }
+}
+
+fn rule(e: &Env) -> ContextRule {
+    ContextRule {
+        id: 1,
+        context_type: ContextRuleType::Default,
+        name: soroban_sdk::String::from_str(e, "pay"),
+        signers: Vec::new(e),
+        signer_ids: Vec::new(e),
+        policies: Vec::new(e),
+        policy_ids: Vec::new(e),
+        valid_until: None,
+    }
+}
+
+#[contract]
+struct StaleOracle;
+
+#[contractimpl]
+impl StaleOracle {
+    pub fn lastprice(_e: Env, _asset: OracleAsset) -> PriceData {
+        PriceData {
+            price: 100_000_000,
+            timestamp: 1,
+        }
+    }
+}
+
+fn setup_with_oracle(
+    e: &Env,
+    daily_budget_usd: i128,
+    velocity_max_txs: u32,
+    paused: bool,
+    oracle_id: Address,
+) -> (
+    LeashPolicyClient<'_>,
+    Address,
+    Address,
+    Address,
+    ContextRule,
+) {
+    e.mock_all_auths();
+    e.ledger().with_mut(|l| {
+        l.timestamp = 10_000;
+        l.sequence_number = 100;
+    });
+
+    let policy_id = e.register(LeashPolicy, ());
+    let client = LeashPolicyClient::new(e, &policy_id);
+    let smart_account = Address::generate(e);
+    let token = Address::generate(e);
+    let merchant = Address::generate(e);
+
+    let mut assets: Map<Address, AssetConfig> = Map::new(e);
+    assets.set(
+        token.clone(),
+        AssetConfig {
+            enabled: true,
+            is_stable_usd: false,
+            token_decimals: 7,
+            oracle_decimals: 8,
+            oracle_asset: OracleAsset::Stellar(token.clone()),
+        },
+    );
+    let mut merchants: Map<Address, MerchantConfig> = Map::new(e);
+    merchants.set(
+        merchant.clone(),
+        MerchantConfig {
+            allowed: true,
+            is_new: false,
+        },
+    );
+    let mut sources: Vec<OracleSource> = Vec::new(e);
+    sources.push_back(OracleSource {
+        contract: oracle_id,
+        max_age_ledgers: 10,
+    });
+
+    let params = InstallParams {
+        paused,
+        per_tx_cap_usd: 10_000_000,
+        new_merchant_daily_cap_usd: 1_000_000,
+        daily_budget_usd,
+        daily_budget_window_ledgers: 17_280,
+        velocity_window_ledgers: 120,
+        velocity_max_txs,
+        price_jump_bps: 500,
+        stable_depeg_bps: 100,
+        max_oracle_age_ledgers: 10,
+        max_oracle_divergence_bps: 100,
+        oracle_sources: sources,
+        assets,
+        merchants,
+    };
+
+    let r = rule(e);
+    client.install(&params, &r, &smart_account);
+    (client, smart_account, token, merchant, r)
+}
+
+fn setup(
+    e: &Env,
+    daily_budget_usd: i128,
+    velocity_max_txs: u32,
+    paused: bool,
+) -> (
+    LeashPolicyClient<'_>,
+    Address,
+    Address,
+    Address,
+    ContextRule,
+) {
+    e.mock_all_auths();
+    e.ledger().with_mut(|l| {
+        l.timestamp = 1_010;
+        l.sequence_number = 100;
+    });
+
+    let policy_id = e.register(LeashPolicy, ());
+    let client = LeashPolicyClient::new(e, &policy_id);
+    let smart_account = Address::generate(e);
+    let token = Address::generate(e);
+    let merchant = Address::generate(e);
+    let oracle = e.register(MockOracle, ());
+
+    let mut assets: Map<Address, AssetConfig> = Map::new(e);
+    assets.set(
+        token.clone(),
+        AssetConfig {
+            enabled: true,
+            is_stable_usd: false,
+            token_decimals: 7,
+            oracle_decimals: 8,
+            oracle_asset: OracleAsset::Stellar(token.clone()),
+        },
+    );
+    let mut merchants: Map<Address, MerchantConfig> = Map::new(e);
+    merchants.set(
+        merchant.clone(),
+        MerchantConfig {
+            allowed: true,
+            is_new: false,
+        },
+    );
+    let mut sources: Vec<OracleSource> = Vec::new(e);
+    sources.push_back(OracleSource {
+        contract: oracle,
+        max_age_ledgers: 1000,
+    });
+
+    let params = InstallParams {
+        paused,
+        per_tx_cap_usd: 10_000_000,
+        new_merchant_daily_cap_usd: 1_000_000,
+        daily_budget_usd,
+        daily_budget_window_ledgers: 17_280,
+        velocity_window_ledgers: 120,
+        velocity_max_txs,
+        price_jump_bps: 500,
+        stable_depeg_bps: 100,
+        max_oracle_age_ledgers: 1000,
+        max_oracle_divergence_bps: 100,
+        oracle_sources: sources,
+        assets,
+        merchants,
+    };
+
+    let r = rule(e);
+    client.install(&params, &r, &smart_account);
+    (client, smart_account, token, merchant, r)
+}
+
+fn transfer_ctx(
+    e: &Env,
+    token: &Address,
+    from: &Address,
+    to: &Address,
+    amount: i128,
+) -> soroban_sdk::auth::Context {
+    soroban_sdk::auth::Context::Contract(soroban_sdk::auth::ContractContext {
+        contract: token.clone(),
+        fn_name: Symbol::new(e, "transfer"),
+        args: (from.clone(), to.clone(), amount).into_val(e),
+    })
+}
+
+#[test]
+fn allows_transfer_within_limits() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup(&e, 20_000_000, 10, false);
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
+    let signers: Vec<Signer> = Vec::new(&e);
+    client.enforce(&ctx, &signers, &r, &smart_account);
+}
+
+#[test]
+fn denies_unallowlisted_merchant() {
+    let e = Env::default();
+    let (client, smart_account, token, _merchant, r) = setup(&e, 20_000_000, 10, false);
+    let bad = Address::generate(&e);
+    let ctx = transfer_ctx(&e, &token, &smart_account, &bad, 1_000_000i128);
+    let signers: Vec<Signer> = Vec::new(&e);
+    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
+    std::eprintln!(
+        "velocity res={:?} state={:?}",
+        res,
+        client.get_state(&smart_account, &r.id)
+    );
+    assert!(res.is_err());
+}
+
+#[test]
+fn denies_when_paused() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup(&e, 20_000_000, 10, true);
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
+    let signers: Vec<Signer> = Vec::new(&e);
+    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
+    std::eprintln!(
+        "velocity res={:?} state={:?}",
+        res,
+        client.get_state(&smart_account, &r.id)
+    );
+    assert!(res.is_err());
+}
+
+#[test]
+fn denies_over_per_tx_cap() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup(&e, 100_000_000, 10, false);
+    // 20 tokens at $1 => $20, cap is $10.
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 20_000_000i128);
+    let signers: Vec<Signer> = Vec::new(&e);
+    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
+    std::eprintln!(
+        "velocity res={:?} state={:?}",
+        res,
+        client.get_state(&smart_account, &r.id)
+    );
+    assert!(res.is_err());
+}
+
+#[test]
+fn denies_budget_exceeded() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup(&e, 10_000_000, 10, false);
+    let signers: Vec<Signer> = Vec::new(&e);
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 10_000_000i128);
+    client.enforce(&ctx, &signers, &r, &smart_account);
+    e.ledger().with_mut(|l| {
+        l.sequence_number = 110;
+        l.timestamp = 1_060;
+    });
+    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
+    assert!(res.is_err());
+}
+
+#[test]
+fn denies_velocity_exceeded() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup(&e, 100_000_000, 1, false);
+    let signers: Vec<Signer> = Vec::new(&e);
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
+    client.enforce(&ctx, &signers, &r, &smart_account);
+    e.ledger().with_mut(|l| {
+        l.sequence_number = 110;
+        l.timestamp = 1_060;
+    });
+    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
+    assert!(res.is_err());
+}
+
+#[test]
+fn denies_stale_oracle() {
+    let e = Env::default();
+    let oracle = e.register(StaleOracle, ());
+    let (client, smart_account, token, merchant, r) =
+        setup_with_oracle(&e, 100_000_000, 10, false, oracle);
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
+    let signers: Vec<Signer> = Vec::new(&e);
+    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
+    assert!(res.is_err());
+}
