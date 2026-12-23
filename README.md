@@ -60,11 +60,11 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [WORKFLOW.md](WORKFLOW
 
 | Area | Status |
 |---|---|
-| Policy contract: caps, allowlist, revoke | Planned |
-| Oracle guard (median, staleness, divergence) | Planned |
-| Price-jump guard and velocity limits | Planned |
+| Policy contract: caps, allowlist, pause/revoke | In progress (local tests passing) |
+| Oracle guard (median, staleness, divergence) | In progress (local tests passing) |
+| Price-jump guard and velocity limits | In progress (local tests passing) |
 | Testnet deployment | Planned |
-| SDK | Planned |
+| SDK (preflight) | In progress (local tests passing) |
 | Demo scenarios | Planned |
 | Radar indexer and dashboard | Planned |
 | CLI plugin / MCP server | Planned |

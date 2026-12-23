@@ -4,3 +4,6 @@ dist/
 node_modules/
 tmp/
 test_snapshots/
+.env
+.env.*
+!.env.example
