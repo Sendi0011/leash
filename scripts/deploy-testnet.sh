@@ -10,6 +10,7 @@ set -euo pipefail
 : "${STELLAR_SOURCE_ACCOUNT:?set STELLAR_SOURCE_ACCOUNT to a funded Stellar CLI identity name}"
 NETWORK="${STELLAR_NETWORK:-testnet}"
 RPC_URL="${STELLAR_RPC_URL:-https://soroban-testnet.stellar.org}"
+PASSPHRASE="${STELLAR_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
@@ -24,6 +25,7 @@ CONTRACT_ID=$(/Users/user/.cargo/bin/stellar contract deploy \
   --wasm "$WASM" \
   --source-account "$STELLAR_SOURCE_ACCOUNT" \
   --network "$NETWORK" \
-  --rpc-url "$RPC_URL")
+  --rpc-url "$RPC_URL" \
+  --network-passphrase "$PASSPHRASE")
 
 echo "LEASH_POLICY_CONTRACT_ID=$CONTRACT_ID"

@@ -77,7 +77,7 @@ Statuses move to "Working" only when the behavior is covered by tests and reprod
 
 | Network | Contract | ID |
 |---|---|---|
-| Testnet | Leash policy | _to be filled at first deploy_ |
+| Testnet | Leash policy | `CAJIUBRIAOKATWVP252UPKM4N7KPUZRPHR4RPBZMALOZIRVH5XZKWIVS` |
 
 Example transaction hashes for each demo scenario are listed in [`apps/demo/README.md`](apps/demo/README.md) once available.
 
