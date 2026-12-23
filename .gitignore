@@ -1,1 +1,6 @@
 .DS_Store
+target/
+dist/
+node_modules/
+tmp/
+test_snapshots/
