@@ -14,7 +14,7 @@ RPC_URL="${STELLAR_RPC_URL:-https://soroban-testnet.stellar.org}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-/Users/user/.cargo/bin/stellar contract build -p leash-policy
+/Users/user/.cargo/bin/stellar contract build --manifest-path contracts/leash-policy/Cargo.toml
 
 WASM="target/wasm32v1-none/release/leash_policy.wasm"
 test -f "$WASM"

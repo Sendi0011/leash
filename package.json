@@ -1,6 +1,7 @@
 {
   "name": "leash",
   "private": true,
+  "type": "module",
   "scripts": {
     "test": "npm run test:sdk && cargo test -p leash-core && cargo test -p leash-policy",
     "test:sdk": "node --experimental-strip-types --test packages/leash-sdk/src/preflight.test.ts",
