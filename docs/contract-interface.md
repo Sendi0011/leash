@@ -9,19 +9,17 @@ Implements OpenZeppelin `Policy` trait semantics (ADR-0001):
 - `enforce(e, context, authenticated_signers, context_rule, smart_account)`
 - `uninstall(e, context_rule, smart_account)`
 
-Owner/admin operations (only smart account):
-- `set_paused(paused: bool)`
-- `set_asset(token, config)`
-- `set_merchant(merchant, config)`
-- `set_budget(config)`
-- `set_velocity(config)`
-- `set_oracle(config)`
-- `set_limits(config)` (per-tx/new-merchant/price-jump)
+Owner/admin operations (only smart account, MVP):
+- `set_paused(context_rule_id, paused, smart_account)`
+- `set_asset(context_rule_id, token, config, smart_account)`
+- `set_merchant(context_rule_id, merchant, config, smart_account)`
+- `set_limits(context_rule_id, per_tx_cap_usd, new_merchant_daily_cap_usd, daily_budget_usd, smart_account)`
+- `set_velocity(context_rule_id, velocity_window_ledgers, velocity_max_txs, smart_account)`
+- `set_oracle(context_rule_id, oracle_sources, max_oracle_age_ledgers, max_oracle_divergence_bps, stable_depeg_bps, smart_account)`
 
 Read-only:
-- `get_config()`
-- `get_state(agent_or_context_key)` (budget/velocity/history summaries)
-- `can_enforce(context, amount_hint?)` optional Leash view for SDK preflight parity; not part of OZ trait.
+- `get_config(smart_account, context_rule_id)`
+- `get_state(smart_account, context_rule_id)`
 
 ## Error codes (stable)
 

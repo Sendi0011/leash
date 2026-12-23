@@ -36,7 +36,7 @@ The owner holds a smart account. The agent is registered as a restricted signer 
 | Rule | Behavior |
 |---|---|
 | Per-transaction cap | No single payment above a USD limit. |
-| Budget | A leaky-bucket USD budget (capacity per window, continuous refill). No boundary bursts. |
+| Budget | Fixed-window USD budget (MVP). Window/amount configured on policy; spend resets on window rollover. |
 | Merchant allowlist | Payments only to approved recipients. New merchants start with a low cap. |
 | Price-jump guard | Rejects a payment far above a merchant's price ceiling or trailing price history. |
 | Velocity | Limits payment count over time, per merchant and overall. |
