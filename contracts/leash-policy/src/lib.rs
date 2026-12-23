@@ -162,12 +162,71 @@ impl LeashPolicy {
         let mut rec = get_record(&e, &smart_account, &context_rule_id);
         rec.params.paused = paused;
         set_record(&e, &smart_account, &context_rule_id, &rec);
-        ConfigUpdated {
-            smart_account,
-            context_rule_id,
-            field: Symbol::new(&e, "paused"),
-        }
-        .publish(&e);
+        ConfigUpdated { smart_account, context_rule_id, field: Symbol::new(&e, "paused") }.publish(&e);
+    }
+
+    pub fn set_asset(e: Env, context_rule_id: u32, token: Address, config: AssetConfig, smart_account: Address) {
+        smart_account.require_auth();
+        let mut rec = get_record(&e, &smart_account, &context_rule_id);
+        rec.params.assets.set(token, config);
+        set_record(&e, &smart_account, &context_rule_id, &rec);
+        ConfigUpdated { smart_account, context_rule_id, field: Symbol::new(&e, "asset") }.publish(&e);
+    }
+
+    pub fn set_merchant(e: Env, context_rule_id: u32, merchant: Address, config: MerchantConfig, smart_account: Address) {
+        smart_account.require_auth();
+        let mut rec = get_record(&e, &smart_account, &context_rule_id);
+        rec.params.merchants.set(merchant, config);
+        set_record(&e, &smart_account, &context_rule_id, &rec);
+        ConfigUpdated { smart_account, context_rule_id, field: Symbol::new(&e, "merchant") }.publish(&e);
+    }
+
+    pub fn set_limits(
+        e: Env,
+        context_rule_id: u32,
+        per_tx_cap_usd: i128,
+        new_merchant_daily_cap_usd: i128,
+        daily_budget_usd: i128,
+        smart_account: Address,
+    ) {
+        smart_account.require_auth();
+        let mut rec = get_record(&e, &smart_account, &context_rule_id);
+        rec.params.per_tx_cap_usd = per_tx_cap_usd;
+        rec.params.new_merchant_daily_cap_usd = new_merchant_daily_cap_usd;
+        rec.params.daily_budget_usd = daily_budget_usd;
+        validate_install(&e, &rec.params);
+        set_record(&e, &smart_account, &context_rule_id, &rec);
+        ConfigUpdated { smart_account, context_rule_id, field: Symbol::new(&e, "limits") }.publish(&e);
+    }
+
+    pub fn set_oracle(
+        e: Env,
+        context_rule_id: u32,
+        oracle_sources: Vec<OracleSource>,
+        max_oracle_age_ledgers: u32,
+        max_oracle_divergence_bps: u32,
+        stable_depeg_bps: u32,
+        smart_account: Address,
+    ) {
+        smart_account.require_auth();
+        let mut rec = get_record(&e, &smart_account, &context_rule_id);
+        rec.params.oracle_sources = oracle_sources;
+        rec.params.max_oracle_age_ledgers = max_oracle_age_ledgers;
+        rec.params.max_oracle_divergence_bps = max_oracle_divergence_bps;
+        rec.params.stable_depeg_bps = stable_depeg_bps;
+        validate_install(&e, &rec.params);
+        set_record(&e, &smart_account, &context_rule_id, &rec);
+        ConfigUpdated { smart_account, context_rule_id, field: Symbol::new(&e, "oracle") }.publish(&e);
+    }
+
+    pub fn set_velocity(e: Env, context_rule_id: u32, velocity_window_ledgers: u32, velocity_max_txs: u32, smart_account: Address) {
+        smart_account.require_auth();
+        let mut rec = get_record(&e, &smart_account, &context_rule_id);
+        rec.params.velocity_window_ledgers = velocity_window_ledgers;
+        rec.params.velocity_max_txs = velocity_max_txs;
+        validate_install(&e, &rec.params);
+        set_record(&e, &smart_account, &context_rule_id, &rec);
+        ConfigUpdated { smart_account, context_rule_id, field: Symbol::new(&e, "velocity") }.publish(&e);
     }
 }
 
