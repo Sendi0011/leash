@@ -96,43 +96,44 @@ Transaction hashes from the lifecycle smoke on the first policy (`CAJIUB...VVS`)
 One command runs all seven scenarios against the current policy and prints each outcome and transaction hash:
 
 ```bash
-STELLAR_SOURCE_ACCOUNT=deployer ./scripts/demo-testnet.sh
+STELLAR_SOURCE_ACCOUNT=leash ./scripts/demo-testnet.sh
 ```
 
-Replace `deployer` with your own funded Stellar CLI identity name. All scenarios use a synthetic `transfer` context from the source identity's classic G account to sentinel merchant `GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF`, install a policy for a distinct rule ID, and uninstall it afterwards so reruns are clean.
+Replace `leash` with your own funded Stellar CLI identity name. All scenarios use a synthetic `transfer` context from the source identity's classic G account to sentinel merchant `GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF`, install a policy for a distinct rule ID, and uninstall it afterwards so reruns are clean. Set `LEASH_POLICY_CONTRACT_ID` to target a different deployed policy.
 
 | Scenario | Asset / feed | Expected outcome | Representative tx |
 |---|---|---|---|
-| 1. Allow 0.50 USD | LUSD `UsdPegged`, no oracle | `PolicyInstalled`, `PaymentEnforced` (`usd_value=5000000`), `PolicyUninstalled` | `d74a1a18e51a15f283e48a819f4090f4b4c04d02c2186de497d9730671dd2d17` |
-| 2. Over-budget | LUSD `UsdPegged`, no oracle | 0.60 USD allowed, second 0.60 USD denied `Contract #10` (`BudgetExceeded`) | `ab485b22e9b91b6631743aabde3a571ed7e19b13bddf207220f3ff6b8dec5736` |
-| 3. Price-jump | LUSD `UsdPegged`, no oracle | 0.50 USD baseline allowed, 5.00 USD denied `Contract #9` (`PriceJump`) | `0f9e08e1a1a3c2daa0a59ff420d5752f6b0f25fd4c42f1e44e85367a1cb84ba5` |
-| 4. Oracle stale | Named mock A | Denied `Contract #11` (`OracleStale`) | `fcb1e23bb13efc3549df01f145242cbf493aa9376873fdb33a7ed6b102bd1132` |
-| 5. Oracle divergent | Named mocks A + B | Denied `Contract #12` (`OracleDivergent`) | `370e2483e6d1596b2bbea19026cf82c0d7cc4689c6948975dfdcacaa9c9cf488` |
-| 6. Oracle unavailable | Named mock A | Denied `Contract #13` (`OracleUnavailable`) | `3f89dfbb19c49a93a9c3bb8cea717e007eb5539eadbe117992f7ec71ef2fe769` |
-| 7. Live XLM/USD | Reflector `CCYOZJ...` | 1 XLM allowed at live price (`usd_value=1176925`) | `024f18a100b4818297167100239284d0f6eba24ffca1efbdf66a8776ccf6daff` |
+| 1. Allow 0.50 USD | LUSD `UsdPegged`, no oracle | `PolicyInstalled`, `PaymentEnforced` (`usd_value=5000000`), `PolicyUninstalled` | `208f1f5d3824036aa643005f52a66c80c57cab14cc0755cebec36f8d071731e3` |
+| 2. Over-budget | LUSD `UsdPegged`, no oracle | 0.60 USD allowed, second 0.60 USD denied `Contract #10` (`BudgetExceeded`) | `231aba7dbf1a9f11d7e9e65cc504a2dccb1082cd63634da712a48ed64c8399f9` |
+| 3. Price-jump | LUSD `UsdPegged`, no oracle | 0.50 USD baseline allowed, 5.00 USD denied `Contract #9` (`PriceJump`) | `d41c0b1189a7548c1e9410ea6789822e26f492a0ef31905a85ff71e5ff67db8d` |
+| 4. Oracle stale | Named mock A | Denied `Contract #11` (`OracleStale`) | `09b7ce580f24acbdb104de2e93bf4a2a2138ec9d8cf2a6cf828e4f26cf9eaa5c` |
+| 5. Oracle divergent | Named mocks A + B | Denied `Contract #12` (`OracleDivergent`) | `a6034307a47daac23a2e047cf89869b54cc301677c58bd0fe8f4a1fb9a0ca4a0` |
+| 6. Oracle unavailable | Named mock A | Denied `Contract #13` (`OracleUnavailable`) | `7177d9b1b76fdb092fb3e1ae62a1c3410aca86a42dea8aae8d4bb521b3c94340` |
+| 7. Live XLM/USD | Reflector `CCYOZJ...` | 1 XLM allowed at live price (`usd_value=1190381`) | `02a0d1acb466b909157c083fef04fb578f4457f2979d8ab99f11b6440ce0b23c` |
 
-Denied scenarios fail in simulation (`HostError: Error(Contract, #N)`) and submit no transaction; allowed/enforced calls and all installs/uninstalls produce the printed tx hashes. Complete hashes for the verified run are in `/tmp/leash-demo-final.log`.
+Denied scenarios fail in simulation (`HostError: Error(Contract, #N)`) and submit no transaction; allowed/enforced calls and all installs/uninstalls produce the printed tx hashes. Complete hashes for the verified run are in `/tmp/leash-demo-portable2.log`.
 
 ## TypeScript client
 
-`packages/leash-sdk/src/client.ts` wraps `@stellar/stellar-sdk 17.4.0` `contract.Client.from` (reads the deployed spec, validates inputs at the boundary, accepts either a `signTransaction` callback or `LEASH_SECRET_KEY` in the process environment). Run `LEASH_SECRET_KEY=<funded-testnet-secret> npm run demo:client` (Node 22+) to install, enforce, read config, and uninstall against the current policy. Never commit or print the secret key.
+`packages/leash-sdk/src/client.ts` wraps `@stellar/stellar-sdk 17.4.0` `contract.Client.from` (reads the deployed spec, validates inputs at the boundary, accepts either a `signTransaction` callback or `LEASH_SECRET_KEY` in the process environment). Run `LEASH_SECRET_KEY="$(stellar keys secret leash -q)" npm run demo:client` (Node 22+) to install, enforce, read config, and uninstall against the current policy; `smart_account` is derived from the key. Never commit or print the secret key.
 
-Verified run: install `ae094efd6baae87074113759448407e5059c968f37a721e121823b6b03b3034e`, enforce `4bf2642fde666bece72f6569c6c3c6874ef26ca46f086fe13cce307b2482eea3`, uninstall `01b77e300f2570833fc5c6506c4d4d74908115961777f58695ecc97d15b72b20`.
+Verified run: install `3e0ab876b0877883a12c9a0495d5e29ef073a7b8c90a685c254778b874169b51`, enforce `eba530147aece356a55bc454d6d6d2791f769c950902d8ac2d290784e02c60a3`, uninstall `e2a6917c37df8650e9c5073659f7dd380059424854b873c80d404ac92efedc07`.
 
 ## Quickstart
 
 Commands verified today (testnet).
 
 ```bash
-# Prerequisites: Rust (rust-toolchain.toml), Stellar CLI 30.0.1, Node 22+, funded local identity
+# Prerequisites: Rust (rust-toolchain.toml), Stellar CLI 30.0.1 on PATH, Node 22+
+stellar keys generate leash --fund --network testnet
 cargo test -p leash-core -p leash-policy -p leash-mock-oracle
-STELLAR_SOURCE_ACCOUNT=deployer ./scripts/deploy-testnet.sh
-STELLAR_SOURCE_ACCOUNT=deployer ./scripts/smoke-testnet.sh
-STELLAR_SOURCE_ACCOUNT=deployer ./scripts/demo-testnet.sh
-LEASH_SECRET_KEY=<funded-testnet-secret> npm run demo:client
+STELLAR_SOURCE_ACCOUNT=leash ./scripts/deploy-testnet.sh
+STELLAR_SOURCE_ACCOUNT=leash ./scripts/smoke-testnet.sh
+STELLAR_SOURCE_ACCOUNT=leash ./scripts/demo-testnet.sh
+LEASH_SECRET_KEY="$(stellar keys secret leash -q)" npm run demo:client
 ```
 
-The smoke script installs a policy, reads config/state, exercises admin setters, checks that `enforce` denies while paused, and uninstalls. The demo script runs the seven scenarios in [Testnet demo](#testnet-demo).
+Use any funded testnet identity name in place of `leash`. `deploy-testnet.sh` prints a new `LEASH_POLICY_CONTRACT_ID`; pass it as `LEASH_POLICY_CONTRACT_ID=<id>` to `smoke-testnet.sh`, `demo-testnet.sh`, or `demo:client` to target that deployment. Otherwise those commands target the current verified testnet policy `CDGM5PJMVKICPCO2SKDGSI5LN6WJPZWV6CHLT5E3PRLKZLSAE2QOQAT5`. The smoke script installs a policy, reads config/state, exercises admin setters, checks that `enforce` denies while paused, and uninstalls. The demo script runs the seven scenarios in [Testnet demo](#testnet-demo).
 
 ## Security
 

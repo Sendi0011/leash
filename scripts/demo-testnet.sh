@@ -6,7 +6,7 @@ set -euo pipefail
 # Oracle-failure scenarios (stale, divergent, unavailable) use named testnet mock feeds.
 # One OracleQuoted scenario uses the live Reflector CEX/DEX XLM/USD feed.
 # Usage:
-#   STELLAR_SOURCE_ACCOUNT=deployer ./scripts/demo-testnet.sh
+#   STELLAR_SOURCE_ACCOUNT=<funded-identity> ./scripts/demo-testnet.sh
 
 : "${STELLAR_SOURCE_ACCOUNT:?set STELLAR_SOURCE_ACCOUNT to a funded Stellar CLI identity name}"
 POLICY_ID="${LEASH_POLICY_CONTRACT_ID:-CDGM5PJMVKICPCO2SKDGSI5LN6WJPZWV6CHLT5E3PRLKZLSAE2QOQAT5}"
@@ -19,15 +19,13 @@ MERCHANT="GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
 NETWORK="${STELLAR_NETWORK:-testnet}"
 RPC_URL="${STELLAR_RPC_URL:-https://soroban-testnet.stellar.org}"
 PASSPHRASE="${STELLAR_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}"
-CLI="/Users/user/.cargo/bin/stellar"
+CLI="${STELLAR_CLI:-stellar}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 SMART_ACCOUNT="$("$CLI" keys public-key "$STELLAR_SOURCE_ACCOUNT")"
-NOW_TS="$("$CLI" contract invoke --contract-id "$REFLECTOR" --source-account "$STELLAR_SOURCE_ACCOUNT" \
-  --network "$NETWORK" --rpc-url "$RPC_URL" --network-passphrase "$PASSPHRASE" \
-  --send no -- last_timestamp 2>/dev/null | tail -n 1)"
+now_ts() { date -u +%s; }
 
 TMPDIR_DEMO="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR_DEMO"' EXIT
@@ -164,14 +162,14 @@ deny() {
     --context-file-path "$ctx"
 }
 
-echo "Policy: $POLICY_ID  Smart account: $SMART_ACCOUNT  Ledger ts: $NOW_TS"
+echo "Policy: $POLICY_ID  Smart account: $SMART_ACCOUNT"
 
 for id in 10 20 30 40 50 60 70; do
   write_rule "$TMPDIR_DEMO/rule-$id.json" "$id"
 done
 
-expect_ok "mock A fresh" mock_invoke "$MOCK_A" --send yes -- set_price --price 100000000 --timestamp "$((NOW_TS - 100))"
-expect_ok "mock B divergent" mock_invoke "$MOCK_B" --send yes -- set_price --price 140000000 --timestamp "$((NOW_TS - 100))"
+expect_ok "mock A fresh" mock_invoke "$MOCK_A" --send yes -- set_price --price 100000000 --timestamp "$(now_ts)"
+expect_ok "mock B divergent" mock_invoke "$MOCK_B" --send yes -- set_price --price 140000000 --timestamp "$(now_ts)"
 expect_ok "mock A available" mock_invoke "$MOCK_A" --send yes -- set_unavailable --unavailable false
 
 echo "--- Scenario 1/7: allow (UsdPegged, no oracle) ---"
@@ -195,14 +193,15 @@ deny "price-jump (expect #9)" 9 30 "$LUSD" 50000000 "$TMPDIR_DEMO/ctx.json" "$TM
 uninstall_policy 30 "$TMPDIR_DEMO/rule-30.json"
 
 echo "--- Scenario 4/7: oracle stale (named mock) ---"
-expect_ok "mock A stale" mock_invoke "$MOCK_A" --send yes -- set_price --price 100000000 --timestamp "$((NOW_TS - 10000))"
+expect_ok "mock A stale" mock_invoke "$MOCK_A" --send yes -- set_price --price 100000000 --timestamp "$(( $(now_ts) - 10000 ))"
 write_params "$TMPDIR_DEMO/p40.json" false 100000000 200000000 10000 "[{\"contract\":\"$MOCK_A\",\"max_age_ledgers\":100}]" 8 "USDC"
 install_policy 40 "$TMPDIR_DEMO/p40.json" "$TMPDIR_DEMO/rule-40.json"
 deny "oracle stale (expect #11)" 11 40 "$LUSD" 5000000 "$TMPDIR_DEMO/ctx.json" "$TMPDIR_DEMO/rule-40.json"
 uninstall_policy 40 "$TMPDIR_DEMO/rule-40.json"
 
 echo "--- Scenario 5/7: oracle divergent (named mocks) ---"
-expect_ok "mock A fresh" mock_invoke "$MOCK_A" --send yes -- set_price --price 100000000 --timestamp "$((NOW_TS - 100))"
+expect_ok "mock A fresh" mock_invoke "$MOCK_A" --send yes -- set_price --price 100000000 --timestamp "$(now_ts)"
+expect_ok "mock B divergent" mock_invoke "$MOCK_B" --send yes -- set_price --price 140000000 --timestamp "$(now_ts)"
 write_params "$TMPDIR_DEMO/p50.json" false 100000000 200000000 10000 "[{\"contract\":\"$MOCK_A\",\"max_age_ledgers\":100},{\"contract\":\"$MOCK_B\",\"max_age_ledgers\":100}]" 8 "USDC"
 install_policy 50 "$TMPDIR_DEMO/p50.json" "$TMPDIR_DEMO/rule-50.json"
 deny "oracle divergent (expect #12)" 12 50 "$LUSD" 5000000 "$TMPDIR_DEMO/ctx.json" "$TMPDIR_DEMO/rule-50.json"
@@ -230,9 +229,9 @@ params = {
   "velocity_max_txs": 10,
   "price_jump_bps": 10000,
   "stable_depeg_bps": 100,
-  "max_oracle_age_ledgers": 100,
+  "max_oracle_age_ledgers": 300,
   "max_oracle_divergence_bps": 100,
-  "oracle_sources": [{"contract": reflector, "max_age_ledgers": 100}],
+  "oracle_sources": [{"contract": reflector, "max_age_ledgers": 300}],
   "assets": {
     token: {
       "enabled": True,

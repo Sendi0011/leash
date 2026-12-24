@@ -5,7 +5,7 @@ set -euo pipefail
 # Uses the source identity's classic G account as smart_account and calls enforce
 # with a synthetic transfer context; this is not a full smart-account payment flow.
 # Usage:
-#   STELLAR_SOURCE_ACCOUNT=deployer ./scripts/smoke-testnet.sh
+#   STELLAR_SOURCE_ACCOUNT=<funded-identity> ./scripts/smoke-testnet.sh
 
 : "${STELLAR_SOURCE_ACCOUNT:?set STELLAR_SOURCE_ACCOUNT to a funded Stellar CLI identity name}"
 CONTRACT_ID="${LEASH_POLICY_CONTRACT_ID:-CDGM5PJMVKICPCO2SKDGSI5LN6WJPZWV6CHLT5E3PRLKZLSAE2QOQAT5}"
@@ -13,7 +13,7 @@ NETWORK="${STELLAR_NETWORK:-testnet}"
 RPC_URL="${STELLAR_RPC_URL:-https://soroban-testnet.stellar.org}"
 PASSPHRASE="${STELLAR_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}"
 RULE_ID="${LEASH_CONTEXT_RULE_ID:-1}"
-CLI="/Users/user/.cargo/bin/stellar"
+CLI="${STELLAR_CLI:-stellar}"
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"

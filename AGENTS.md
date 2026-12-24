@@ -31,8 +31,9 @@ pnpm install
 npm run test:sdk
 
 # Demo (testnet)
-STELLAR_SOURCE_ACCOUNT=deployer ./scripts/demo-testnet.sh
-LEASH_SECRET_KEY=<funded-testnet-secret> npm run demo:client
+stellar keys generate leash --fund --network testnet
+STELLAR_SOURCE_ACCOUNT=leash ./scripts/demo-testnet.sh
+LEASH_SECRET_KEY="$(stellar keys secret leash -q)" npm run demo:client
 ```
 
 ## Tooling
