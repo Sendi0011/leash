@@ -60,10 +60,10 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [WORKFLOW.md](WORKFLOW
 
 | Area | Status |
 |---|---|
-| Policy contract: caps, allowlist, pause/revoke | In progress (local tests passing) |
+| Policy contract: caps, allowlist, pause/revoke | In progress (local tests + testnet lifecycle smoke) |
 | Oracle guard (median, staleness, divergence) | In progress (local tests passing) |
 | Price-jump guard and velocity limits | In progress (local tests passing) |
-| Testnet deployment | Planned |
+| Testnet deployment | Working |
 | SDK (preflight) | In progress (local tests passing) |
 | Demo scenarios | Planned |
 | Radar indexer and dashboard | Planned |
@@ -78,6 +78,10 @@ Statuses move to "Working" only when the behavior is covered by tests and reprod
 | Network | Contract | ID |
 |---|---|---|
 | Testnet | Leash policy | `CAJIUBRIAOKATWVP252UPKM4N7KPUZRPHR4RPBZMALOZIRVH5XZKWIVS` |
+
+Reproduce the lifecycle smoke test against that contract with:
+`STELLAR_SOURCE_ACCOUNT=deployer ./scripts/smoke-testnet.sh`
+It installs a policy, reads `get_config`/`get_state`, checks `set_paused`/`set_limits`, verifies `enforce` denies while paused (`Contract #3`), and uninstalls. The deploy transaction is `6eaa7689945ef183b1054c25128432d4ee452dd35aa91b530f239eecea5550d0`.
 
 Example transaction hashes for each demo scenario are listed in [`apps/demo/README.md`](apps/demo/README.md) once available.
 
@@ -110,7 +114,7 @@ Mainnet use follows explicit gates: full test and fuzz suite, a documented threa
 
 - Denied payments revert on-chain and emit no contract event. Radar identifies them from failed transactions and from SDK pre-flight reports, and labels the source of each.
 - Oracle coverage depends on which feeds exist for an asset on the target network.
-- List any mocked component here, with the reason, as soon as it exists.
+- Testnet lifecycle smoke (`scripts/smoke-testnet.sh`) uses the source identity's classic G account as `smart_account` and calls `enforce` with a synthetic transfer context; it is not a full smart-account + oracle payment demo. Oracle-backed `enforce` allow paths are covered only by local contract tests so far.
 
 ## Development
 
