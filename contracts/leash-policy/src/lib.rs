@@ -388,16 +388,22 @@ fn evaluate_usd(e: &Env, p: &InstallParams, asset: &AssetConfig, amount: i128) -
 fn read_oracle_usd(e: &Env, p: &InstallParams, asset: &AssetConfig) -> Option<i128> {
     let mut prices: Vec<i128> = Vec::new(e);
     let now_ts = e.ledger().timestamp();
+    let mut saw_stale = false;
     for src in p.oracle_sources.iter() {
         if let Some(price_data) = oracle::read_source(e, &src, &asset.oracle_asset) {
             if let Some(px) =
                 oracle::validate_freshness(&src, &price_data, p.max_oracle_age_ledgers, now_ts)
             {
                 prices.push_back(px);
+            } else {
+                saw_stale = true;
             }
         }
     }
     if prices.is_empty() {
+        if saw_stale {
+            panic_with_error!(e, LeashError::OracleStale);
+        }
         return None;
     }
     if p.oracle_sources.len() > 1 && prices.len() < 2 {

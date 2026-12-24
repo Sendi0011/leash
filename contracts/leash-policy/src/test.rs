@@ -5,9 +5,10 @@ extern crate std;
 use soroban_sdk::{
     contract, contractimpl,
     testutils::{Address as _, Ledger},
-    Address, Env, IntoVal, Map, Symbol, Vec,
+    Address, Env, Error, IntoVal, Map, Symbol, Vec,
 };
 
+use crate::errors::LeashError;
 use crate::types::{
     AssetConfig, ContextRule, ContextRuleType, InstallParams, MerchantConfig, OracleAsset,
     OracleSource, PriceData, Signer,
@@ -49,6 +50,19 @@ impl StaleOracle {
         PriceData {
             price: 100_000_000,
             timestamp: 1,
+        }
+    }
+}
+
+#[contract]
+struct DivergentOracle;
+
+#[contractimpl]
+impl DivergentOracle {
+    pub fn lastprice(_e: Env, _asset: OracleAsset) -> PriceData {
+        PriceData {
+            price: 140_000_000,
+            timestamp: 1_000,
         }
     }
 }
@@ -291,7 +305,61 @@ fn denies_stale_oracle() {
     let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
     let signers: Vec<Signer> = Vec::new(&e);
     let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
-    assert!(res.is_err());
+    assert_eq!(
+        res,
+        Err(Ok(Error::from_contract_error(
+            LeashError::OracleStale as u32
+        )))
+    );
+}
+
+#[test]
+fn denies_divergent_oracle() {
+    let e = Env::default();
+    let ok_oracle = e.register(MockOracle, ());
+    let bad_oracle = e.register(DivergentOracle, ());
+    let (client, smart_account, token, merchant, r) = setup(&e, 100_000_000, 10, false);
+    let mut sources: Vec<OracleSource> = Vec::new(&e);
+    sources.push_back(OracleSource {
+        contract: ok_oracle,
+        max_age_ledgers: 1000,
+    });
+    sources.push_back(OracleSource {
+        contract: bad_oracle,
+        max_age_ledgers: 1000,
+    });
+    let mut params = client.get_config(&smart_account, &r.id);
+    params.oracle_sources = sources;
+    client.uninstall(&r, &smart_account);
+    client.install(&params, &r, &smart_account);
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
+    let signers: Vec<Signer> = Vec::new(&e);
+    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
+    assert_eq!(
+        res,
+        Err(Ok(Error::from_contract_error(
+            LeashError::OracleDivergent as u32
+        )))
+    );
+}
+
+#[test]
+fn denies_unavailable_oracle() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup(&e, 100_000_000, 10, false);
+    let mut params = client.get_config(&smart_account, &r.id);
+    params.oracle_sources = Vec::new(&e);
+    client.uninstall(&r, &smart_account);
+    client.install(&params, &r, &smart_account);
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
+    let signers: Vec<Signer> = Vec::new(&e);
+    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
+    assert_eq!(
+        res,
+        Err(Ok(Error::from_contract_error(
+            LeashError::OracleUnavailable as u32
+        )))
+    );
 }
 
 fn setup_pegged(
@@ -379,5 +447,8 @@ fn denies_price_jump_on_amount_spike() {
     client.enforce(&small, &signers, &r, &smart_account);
     let spike = transfer_ctx(&e, &token, &smart_account, &merchant, 50_000_000i128);
     let res = client.try_enforce(&spike, &signers, &r, &smart_account);
-    assert!(res.is_err());
+    assert_eq!(
+        res,
+        Err(Ok(Error::from_contract_error(LeashError::PriceJump as u32)))
+    );
 }
