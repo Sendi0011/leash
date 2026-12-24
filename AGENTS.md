@@ -22,16 +22,17 @@ Filled in as the toolchain lands. Keep this section accurate.
 
 ```bash
 # Contracts
-cargo fmt --check && cargo clippy --all-targets -- -D warnings
-cargo test
+cargo fmt --all -- --check && cargo clippy -p leash-core -p leash-policy -p leash-mock-oracle --all-targets -- -D warnings
+cargo test -p leash-core -p leash-policy -p leash-mock-oracle
 stellar contract build
 
-# TypeScript
+# TypeScript (Node 22+)
 pnpm install
-pnpm lint && pnpm typecheck && pnpm test
+npm run test:sdk
 
 # Demo (testnet)
-pnpm demo
+STELLAR_SOURCE_ACCOUNT=deployer ./scripts/demo-testnet.sh
+LEASH_SECRET_KEY=<funded-testnet-secret> npm run demo:client
 ```
 
 ## Tooling

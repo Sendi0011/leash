@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "test": "npm run test:sdk && cargo test -p leash-core && cargo test -p leash-policy",
-    "test:sdk": "node --experimental-strip-types --test packages/leash-sdk/src/preflight.test.ts",
-    "demo": "node --experimental-strip-types scripts/demo.ts"
+    "test:sdk": "node --experimental-strip-types --test packages/leash-sdk/src/*.test.ts",
+    "demo": "node --experimental-strip-types scripts/demo.ts",
+    "demo:testnet": "STELLAR_SOURCE_ACCOUNT=deployer ./scripts/demo-testnet.sh",
+    "demo:client": "node --experimental-strip-types scripts/client-demo.ts"
   }
 }

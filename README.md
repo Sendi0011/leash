@@ -65,7 +65,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [WORKFLOW.md](WORKFLOW
 | Price-jump guard | Working (testnet, UsdPegged amount spike) |
 | Velocity limits | In progress (local tests passing) |
 | Testnet deployment | Working |
-| SDK (preflight) | In progress (local tests passing) |
+| SDK (preflight + on-chain client) | Working (8 unit tests + testnet install/enforce/uninstall) |
 | Demo scenarios | Working (7 testnet scenarios, CLI-driven) |
 | Radar indexer and dashboard | Planned |
 | CLI plugin / MCP server | Planned |
@@ -113,16 +113,23 @@ Replace `deployer` with your own funded Stellar CLI identity name. All scenarios
 
 Denied scenarios fail in simulation (`HostError: Error(Contract, #N)`) and submit no transaction; allowed/enforced calls and all installs/uninstalls produce the printed tx hashes. Complete hashes for the verified run are in `/tmp/leash-demo-final.log`.
 
+## TypeScript client
+
+`packages/leash-sdk/src/client.ts` wraps `@stellar/stellar-sdk 17.4.0` `contract.Client.from` (reads the deployed spec, validates inputs at the boundary, accepts either a `signTransaction` callback or `LEASH_SECRET_KEY` in the process environment). Run `LEASH_SECRET_KEY=<funded-testnet-secret> npm run demo:client` (Node 22+) to install, enforce, read config, and uninstall against the current policy. Never commit or print the secret key.
+
+Verified run: install `ae094efd6baae87074113759448407e5059c968f37a721e121823b6b03b3034e`, enforce `4bf2642fde666bece72f6569c6c3c6874ef26ca46f086fe13cce307b2482eea3`, uninstall `01b77e300f2570833fc5c6506c4d4d74908115961777f58695ecc97d15b72b20`.
+
 ## Quickstart
 
-Commands verified today (testnet). Node/pnpm and the SDK demo are not wired to on-chain scenarios yet.
+Commands verified today (testnet).
 
 ```bash
-# Prerequisites: Rust (rust-toolchain.toml), Stellar CLI 30.0.1, funded local identity
+# Prerequisites: Rust (rust-toolchain.toml), Stellar CLI 30.0.1, Node 22+, funded local identity
 cargo test -p leash-core -p leash-policy -p leash-mock-oracle
 STELLAR_SOURCE_ACCOUNT=deployer ./scripts/deploy-testnet.sh
 STELLAR_SOURCE_ACCOUNT=deployer ./scripts/smoke-testnet.sh
 STELLAR_SOURCE_ACCOUNT=deployer ./scripts/demo-testnet.sh
+LEASH_SECRET_KEY=<funded-testnet-secret> npm run demo:client
 ```
 
 The smoke script installs a policy, reads config/state, exercises admin setters, checks that `enforce` denies while paused, and uninstalls. The demo script runs the seven scenarios in [Testnet demo](#testnet-demo).
