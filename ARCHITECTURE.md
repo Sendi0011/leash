@@ -72,23 +72,23 @@ The policy evaluates the invocation context. For x402 on Stellar, the payment is
 ### 4.2 Configuration (per installed policy instance)
 
 - `owner`: the smart account. Only it may change configuration.
-- `assets`: map of token contract to asset config: `UsdPegged` or `OracleQuoted { feeds }`, decimals, optional depeg tolerance.
+- `assets`: map of token contract to asset config: `UsdPegged` (`is_stable_usd = true`) or `OracleQuoted` (`is_stable_usd = false`), decimals.
 - `per_tx_cap_usd`
-- `budget`: `{ capacity_usd, window_secs }` (leaky bucket)
-- `velocity`: `{ capacity_count, window_secs }` global, plus per-merchant default
-- `merchants`: allowlist map of address to `{ price_ceiling_usd: Option, per_tx_cap_usd: Option }`
-- `new_merchant_cap_usd`: cap applied until a merchant has price history
-- `price_jump`: `{ multiplier_bps, history_len }`
-- `oracle`: `{ min_sources, max_age_secs, max_divergence_bps }`
+- `daily_budget_usd` and `daily_budget_window_ledgers` (fixed-window reset, MVP)
+- `velocity_max_txs` and `velocity_window_ledgers` (fixed-window count, MVP)
+- `merchants`: allowlist map of address to `{ allowed, is_new }` (MVP; no per-merchant ceiling or cap yet)
+- `new_merchant_daily_cap_usd`: cap applied to new merchants
+- `price_jump_bps`: tolerance against the previous accepted USD amount (MVP single baseline, not a per-merchant ring)
+- `oracle`: `oracle_sources`, `max_oracle_age_ledgers`, `max_oracle_divergence_bps`, `stable_depeg_bps`
 - `paused: bool`
 
-All amounts are fixed-point integers (i128). No floating point anywhere.
+All amounts are fixed-point integers (i128). No floating point anywhere. MVP state lives in one `PolicyRecord` per `(smart_account, context_rule_id)`; budget and velocity are fixed-window (ledger-indexed), not leaky buckets.
 
 ### 4.3 State
 
-- Budget bucket: `(level_usd, last_update_ts)`
-- Velocity buckets: global and per merchant `(level, last_update_ts)`
-- Per-merchant price history: bounded ring of the last N accepted USD amounts
+- Budget window: `(daily_window_start, daily_spent_usd, daily_tx_count)`
+- Velocity window: `(velocity_bucket_start, velocity_count)`
+- Price-jump baseline: `(baseline_amount, baseline_usd_value, has_baseline)`
 
 State is namespaced per policy instance and per agent signer. Storage tiers and TTL strategy are decided in an ADR; every code path that reads state must either extend its TTL or tolerate expiry safely. Expired state must fail closed, never open.
 
@@ -101,17 +101,17 @@ Cheap, deterministic checks first; oracle reads last.
 3. Asset is configured.
 4. Merchant is on the allowlist.
 5. Velocity.
-6. Convert amount to USD via oracle guard (skipped for `UsdPegged` without depeg check).
-7. Per-transaction cap (merchant-specific cap if set).
-8. Price-jump guard: amount against merchant ceiling, or against `multiplier_bps` of the trailing median; new merchants use `new_merchant_cap_usd`.
-9. Budget: `level + amount <= capacity` after refill.
-10. On success: commit bucket updates and history, emit event.
+6. Convert amount to USD: 1:1 for `UsdPegged` (no oracle or depeg check); oracle guard for `OracleQuoted`.
+7. Per-transaction cap (`new_merchant_daily_cap_usd` applies to new merchants).
+8. Price-jump guard: payment USD amount against `price_jump_bps` of the previous accepted amount (MVP single baseline; per-merchant ceiling and bounded history remain future work).
+9. Budget: fixed window in ledgers; `daily_spent_usd + amount <= daily_budget_usd`, reset when the window index changes.
+10. On success: commit window/baseline state and emit event.
 
 Any failure returns a distinct error code.
 
 ### 4.5 Budget algorithm
 
-Leaky bucket. On each check: `level = max(0, level - capacity * elapsed / window)`; deny if `level + amount > capacity`; else `level += amount`. O(1) state, no window-boundary burst, monotonic time assumed from ledger timestamp. Use checked arithmetic throughout and round in the direction that favors denial.
+Fixed window. `window_index = ledger_sequence / daily_budget_window_ledgers`; on index change (or first use), reset `daily_spent_usd` and `daily_tx_count` and set `daily_window_start = window_index * daily_budget_window_ledgers`. Deny if `daily_spent_usd + usd_value > daily_budget_usd`; otherwise add. O(1) state, checked arithmetic only. A fixed window permits a burst at the boundary; leaky bucket remains a future option.
 
 ### 4.6 Error codes
 

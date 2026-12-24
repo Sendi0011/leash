@@ -87,17 +87,16 @@ Example transaction hashes for each demo scenario are listed in [`apps/demo/READ
 
 ## Quickstart
 
-Target interface. This section is updated as each piece lands, and is accurate only for components marked Working above.
+Commands verified today (testnet). Node/pnpm and the SDK demo are not wired to on-chain scenarios yet.
 
 ```bash
-# Prerequisites: Rust (see rust-toolchain.toml), Node >= 22.12, pnpm, Stellar CLI 30.0.1
-git clone <repo-url> && cd leash
-pnpm install
-cp .env.example .env        # testnet values only, no secrets committed
-pnpm demo                   # runs the three scenarios against testnet
+# Prerequisites: Rust (rust-toolchain.toml), Stellar CLI 30.0.1, funded local identity
+cargo test -p leash-core -p leash-policy
+STELLAR_SOURCE_ACCOUNT=deployer ./scripts/deploy-testnet.sh
+STELLAR_SOURCE_ACCOUNT=deployer ./scripts/smoke-testnet.sh
 ```
 
-The demo runs three scenarios: a payment within policy that succeeds, a payment over budget that the contract rejects, and a payment to a merchant that suddenly raises its price, which the contract also rejects.
+The smoke script installs a policy, reads config/state, exercises admin setters, checks that `enforce` denies while paused, and uninstalls.
 
 ## Security
 
@@ -114,7 +113,9 @@ Mainnet use follows explicit gates: full test and fuzz suite, a documented threa
 
 - Denied payments revert on-chain and emit no contract event. Radar identifies them from failed transactions and from SDK pre-flight reports, and labels the source of each.
 - Oracle coverage depends on which feeds exist for an asset on the target network.
-- Testnet lifecycle smoke (`scripts/smoke-testnet.sh`) uses the source identity's classic G account as `smart_account` and calls `enforce` with a synthetic transfer context; it is not a full smart-account + oracle payment demo. Oracle-backed `enforce` allow paths are covered only by local contract tests so far.
+- Testnet lifecycle smoke (`scripts/smoke-testnet.sh`) uses the source identity's classic G account as `smart_account` and calls `enforce` with a synthetic transfer context; it is not a full smart-account integration.
+- ABI risk: Leash uses a standalone OZ-shaped `Policy` interface (ADR-0001) because `stellar-accounts 0.8.0` pins `soroban-sdk 28` while this repo pins `30.0.0`. XDR compatibility with a deployed OZ smart account is not yet verified on-chain.
+- Oracle risk: MVP freshness uses a 5s/ledger approximation of `max_oracle_age_ledgers` (ADR-0004), and single-baseline price jump replaces the designed per-merchant ceiling and bounded history.
 
 ## Development
 

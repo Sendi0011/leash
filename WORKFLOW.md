@@ -12,7 +12,7 @@ How Leash is built, reviewed, and released. Update this file when the process ch
 
 ## Branching
 
-Trunk-based. `main` is always green and deployable to testnet. Work happens on short-lived branches named `type/short-description` (for example `feat/leaky-bucket-budget`) and merges by squash or rebase so history stays linear and readable.
+Trunk-based. `main` is always green and deployable to testnet. Work happens on short-lived branches named `type/short-description` (for example `feat/fixed-window-budget`) and merges by squash or rebase so history stays linear and readable.
 
 ## Commits
 
@@ -41,7 +41,7 @@ Dates are targets for the hackathon window (deadline Dec 29, 21:00 UTC+1).
 | Phase | Target | Output | Exit criteria |
 |---|---|---|---|
 | 0. Verify and design | Dec 16-17 | ADRs resolving every VERIFY item; tooling and CI skeleton | Each VERIFY item closed with cited docs; contract interface frozen; CI green on an empty build |
-| 1. Policy core | Dec 17-20 | Policy contract: install, caps, allowlist, leaky-bucket budget, revoke | All branches unit-tested; every error code reachable in a test; builds reproducibly |
+| 1. Policy core | Dec 17-20 | Policy contract: install, caps, allowlist, fixed-window budget, revoke | All branches unit-tested; every error code reachable in a test; builds reproducibly |
 | 2. Safety layer | Dec 20-22 | Oracle guard, price-jump, velocity; fuzz and property tests; first testnet deploy | Invariants hold under fuzzing; contract ID recorded in README |
 | 3. SDK and demo | Dec 22-24 | SDK, pre-flight engine, three demo scenarios on testnet | `pnpm demo` passes from a clean clone; tx hashes recorded |
 | 4. Radar | Dec 24-26 | Indexer, API, dashboard, owner console | Idempotent restart verified; denials labeled by source |
