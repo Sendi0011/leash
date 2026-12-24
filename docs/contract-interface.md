@@ -37,4 +37,6 @@ No success event is emitted on denied/reverted payment (ADR-0005).
 
 ## Evaluation order
 
-As ARCHITECTURE.md 4.4: installed/not paused -> supported transfer context -> asset configured -> merchant allowlisted -> velocity -> USD conversion/oracle guard -> per-tx cap -> price-jump -> budget -> commit state + emit event. Fail closed on missing/expired/stale/ambiguous data.
+As ARCHITECTURE.md 4.4: installed/not paused -> supported transfer context -> asset configured -> merchant allowlisted -> velocity -> USD conversion -> per-tx cap -> price-jump -> budget -> commit state + emit event. Fail closed on missing/expired/stale/ambiguous data.
+
+`is_stable_usd = true` marks a `UsdPegged` asset: 1:1 USD conversion, no oracle or depeg check (`stable_depeg_bps` is reserved for a future depeg check). `is_stable_usd = false` marks an `OracleQuoted` asset and requires fresh, convergent SEP-40 `lastprice` data. The MVP price-jump guard compares the payment's USD amount against `price_jump_bps` above the previous accepted amount; a per-merchant ceiling and bounded history remain future work.

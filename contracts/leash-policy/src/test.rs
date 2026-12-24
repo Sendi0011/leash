@@ -228,11 +228,6 @@ fn denies_unallowlisted_merchant() {
     let ctx = transfer_ctx(&e, &token, &smart_account, &bad, 1_000_000i128);
     let signers: Vec<Signer> = Vec::new(&e);
     let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
-    std::eprintln!(
-        "velocity res={:?} state={:?}",
-        res,
-        client.get_state(&smart_account, &r.id)
-    );
     assert!(res.is_err());
 }
 
@@ -243,11 +238,6 @@ fn denies_when_paused() {
     let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
     let signers: Vec<Signer> = Vec::new(&e);
     let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
-    std::eprintln!(
-        "velocity res={:?} state={:?}",
-        res,
-        client.get_state(&smart_account, &r.id)
-    );
     assert!(res.is_err());
 }
 
@@ -259,11 +249,6 @@ fn denies_over_per_tx_cap() {
     let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 20_000_000i128);
     let signers: Vec<Signer> = Vec::new(&e);
     let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
-    std::eprintln!(
-        "velocity res={:?} state={:?}",
-        res,
-        client.get_state(&smart_account, &r.id)
-    );
     assert!(res.is_err());
 }
 
@@ -306,5 +291,93 @@ fn denies_stale_oracle() {
     let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
     let signers: Vec<Signer> = Vec::new(&e);
     let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
+    assert!(res.is_err());
+}
+
+fn setup_pegged(
+    e: &Env,
+) -> (
+    LeashPolicyClient<'_>,
+    Address,
+    Address,
+    Address,
+    ContextRule,
+) {
+    e.mock_all_auths();
+    e.ledger().with_mut(|l| {
+        l.timestamp = 1_010;
+        l.sequence_number = 100;
+    });
+
+    let policy_id = e.register(LeashPolicy, ());
+    let client = LeashPolicyClient::new(e, &policy_id);
+    let smart_account = Address::generate(e);
+    let token = Address::generate(e);
+    let merchant = Address::generate(e);
+
+    let mut assets: Map<Address, AssetConfig> = Map::new(e);
+    assets.set(
+        token.clone(),
+        AssetConfig {
+            enabled: true,
+            is_stable_usd: true,
+            token_decimals: 7,
+            oracle_decimals: 7,
+            oracle_asset: OracleAsset::Stellar(token.clone()),
+        },
+    );
+    let mut merchants: Map<Address, MerchantConfig> = Map::new(e);
+    merchants.set(
+        merchant.clone(),
+        MerchantConfig {
+            allowed: true,
+            is_new: false,
+        },
+    );
+
+    let params = InstallParams {
+        paused: false,
+        per_tx_cap_usd: 100_000_000,
+        new_merchant_daily_cap_usd: 1_000_000,
+        daily_budget_usd: 500_000_000,
+        daily_budget_window_ledgers: 17_280,
+        velocity_window_ledgers: 120,
+        velocity_max_txs: 10,
+        price_jump_bps: 500,
+        stable_depeg_bps: 100,
+        max_oracle_age_ledgers: 100,
+        max_oracle_divergence_bps: 100,
+        oracle_sources: Vec::new(e),
+        assets,
+        merchants,
+    };
+
+    let r = rule(e);
+    client.install(&params, &r, &smart_account);
+    (client, smart_account, token, merchant, r)
+}
+
+#[test]
+fn allows_usd_pegged_without_oracle() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup_pegged(&e);
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 5_000_000i128);
+    let signers: Vec<Signer> = Vec::new(&e);
+    client.enforce(&ctx, &signers, &r, &smart_account);
+    assert_eq!(
+        client.get_state(&smart_account, &r.id).daily_spent_usd,
+        5_000_000
+    );
+}
+
+#[test]
+fn denies_price_jump_on_amount_spike() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup_pegged(&e);
+    let signers: Vec<Signer> = Vec::new(&e);
+    let small = transfer_ctx(&e, &token, &smart_account, &merchant, 5_000_000i128);
+    client.enforce(&small, &signers, &r, &smart_account);
+    let spike = transfer_ctx(&e, &token, &smart_account, &merchant, 50_000_000i128);
+    let res = client.try_enforce(&spike, &signers, &r, &smart_account);
     assert!(res.is_err());
 }

@@ -86,15 +86,12 @@ pub fn median_i128(e: &Env, values: &Vec<i128>) -> Option<i128> {
     }
 }
 
-pub fn exceeded_price_jump_bps(baseline_unit: i128, current_unit: i128, max_bps: u32) -> bool {
-    if baseline_unit <= 0 || current_unit <= 0 {
-        return true;
-    }
-    let diff = if current_unit > baseline_unit {
-        current_unit - baseline_unit
-    } else {
-        baseline_unit - current_unit
-    };
-    let bps = (diff.saturating_mul(10_000i128)) / baseline_unit.max(1);
-    bps > max_bps as i128
+pub fn max_after_bps(e: &Env, baseline: i128, max_bps: u32) -> i128 {
+    let factor = 10_000i128
+        .checked_add(max_bps as i128)
+        .unwrap_or_else(|| panic_with_error!(e, LeashError::Overflow));
+    baseline
+        .checked_mul(factor)
+        .unwrap_or_else(|| panic_with_error!(e, LeashError::Overflow))
+        / 10_000i128
 }

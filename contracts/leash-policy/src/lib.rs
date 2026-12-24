@@ -20,7 +20,7 @@ use soroban_sdk::{
 
 use crate::errors::LeashError;
 use crate::events::{ConfigUpdated, PaymentEnforced, PolicyInstalled, PolicyUninstalled};
-use crate::math::{amount_to_usd, bounded_add, exceeded_price_jump_bps, median_i128};
+use crate::math::{amount_to_usd, bounded_add, max_after_bps, median_i128, pow10};
 use crate::storage::*;
 use crate::types::*;
 
@@ -365,24 +365,11 @@ fn roll_budget(e: &Env, p: &InstallParams, s: &mut PolicyState) -> i128 {
 
 fn evaluate_usd(e: &Env, p: &InstallParams, asset: &AssetConfig, amount: i128) -> i128 {
     if asset.is_stable_usd {
-        let Some(price) = read_oracle_usd(e, p, asset) else {
-            panic_with_error!(e, LeashError::OracleUnavailable);
-        };
-        let one = 10i128.pow(asset.oracle_decimals);
-        let diff = if price > one {
-            price - one
-        } else {
-            one - price
-        };
-        let bps = (diff.saturating_mul(10_000i128)) / one.max(1);
-        if bps > p.stable_depeg_bps as i128 {
-            panic_with_error!(e, LeashError::OracleDivergent);
-        }
         return amount_to_usd(
             e,
             amount,
             asset.token_decimals,
-            price,
+            pow10(e, asset.oracle_decimals),
             asset.oracle_decimals,
         );
     }
@@ -440,24 +427,14 @@ fn check_price_jump(
     amount: i128,
 ) {
     if s.has_baseline {
-        let baseline_unit = if s.baseline_amount > 0 {
-            (s.baseline_usd_value.saturating_mul(10_000i128)) / s.baseline_amount.max(1)
-        } else {
-            0
-        };
-        let current_unit = if amount > 0 {
-            (usd_value.saturating_mul(10_000i128)) / amount.max(1)
-        } else {
-            0
-        };
-        if exceeded_price_jump_bps(baseline_unit, current_unit, p.price_jump_bps) {
+        let ceiling = max_after_bps(e, s.baseline_usd_value, p.price_jump_bps);
+        if usd_value > ceiling {
             panic_with_error!(e, LeashError::PriceJump);
         }
     }
     s.baseline_amount = amount;
     s.baseline_usd_value = usd_value;
     s.has_baseline = true;
-    let _ = e;
 }
 
 fn min_i128(a: i128, b: i128) -> i128 {

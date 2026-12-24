@@ -38,9 +38,9 @@ The owner holds a smart account. The agent is registered as a restricted signer 
 | Per-transaction cap | No single payment above a USD limit. |
 | Budget | Fixed-window USD budget (MVP). Window/amount configured on policy; spend resets on window rollover. |
 | Merchant allowlist | Payments only to approved recipients. New merchants start with a low cap. |
-| Price-jump guard | Rejects a payment far above a merchant's price ceiling or trailing price history. |
-| Velocity | Limits payment count over time, per merchant and overall. |
-| Oracle safety | USD value comes from a median of independent feeds. Stale, divergent, or missing prices deny the payment. |
+| Price-jump guard | Rejects a USD amount sharply above the previous accepted amount (MVP single baseline). |
+| Velocity | Limits payment count over a fixed ledger window. |
+| Oracle safety | `OracleQuoted` assets use a median of independent feeds; stale, divergent, or missing prices deny the payment. `UsdPegged` assets convert 1:1 with no oracle. |
 | Revocation | The owner can pause or remove the agent immediately. |
 
 Budgets are denominated in USD. The agent can pay in USDC, EURC, or USDT0 and the policy converts safely.
