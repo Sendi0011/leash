@@ -133,13 +133,18 @@ npm run radar:serve       # serves local dashboard at http://localhost:8080
 Commands verified today (testnet).
 
 ```bash
-# Prerequisites: Rust (rust-toolchain.toml), Stellar CLI 30.0.1 on PATH, Node 22+
+# Prerequisites: Rust (rust-toolchain.toml), Stellar CLI 30.0.1 on PATH, Node 22+, pnpm
+corepack enable
+pnpm install
+pnpm demo
+pnpm test:sdk
+
 stellar keys generate leash --fund --network testnet
 cargo test -p leash-core -p leash-policy -p leash-mock-oracle
 STELLAR_SOURCE_ACCOUNT=leash ./scripts/deploy-testnet.sh
 STELLAR_SOURCE_ACCOUNT=leash ./scripts/smoke-testnet.sh
 STELLAR_SOURCE_ACCOUNT=leash ./scripts/demo-testnet.sh
-LEASH_SECRET_KEY="$(stellar keys secret leash -q)" npm run demo:client
+LEASH_SECRET_KEY="$(stellar keys secret leash -q)" pnpm demo:client
 ```
 
 Use any funded testnet identity name in place of `leash`. `deploy-testnet.sh` prints a new `LEASH_POLICY_CONTRACT_ID`; pass it as `LEASH_POLICY_CONTRACT_ID=<id>` to `smoke-testnet.sh`, `demo-testnet.sh`, or `demo:client` to target that deployment. Otherwise those commands target the current verified testnet policy `CDGM5PJMVKICPCO2SKDGSI5LN6WJPZWV6CHLT5E3PRLKZLSAE2QOQAT5`. The smoke script installs a policy, reads config/state, exercises admin setters, checks that `enforce` denies while paused, and uninstalls. The demo script runs the seven scenarios in [Testnet demo](#testnet-demo).
@@ -148,8 +153,9 @@ Use any funded testnet identity name in place of `leash`. `deploy-testnet.sh` pr
 
 - Leash is unaudited. The smart-account client kits it builds on have not completed a public audit either. Use testnet, or mainnet at small value with the caps described below.
 - The policy has no admin key and no upgrade authority. The only party who can change a policy is the owning smart account.
-- The threat model and the remaining open risks are in [ARCHITECTURE.md](ARCHITECTURE.md#threat-model).
+- The threat model and remaining open risks are in [docs/threat-model.md](docs/threat-model.md) and [ARCHITECTURE.md](ARCHITECTURE.md#threat-model).
 - To report a vulnerability, see [SECURITY.md](SECURITY.md).
+- Dependency audit (2026-12-25): `pnpm audit --prod` reports 2 transitive axios advisories via `@stellar/stellar-sdk@17.4.0` (no direct dependency). Tracked; no secret exposure.
 
 ## Mainnet
 
