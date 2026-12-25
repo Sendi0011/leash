@@ -4,10 +4,13 @@
   "type": "module",
   "scripts": {
     "test": "npm run test:sdk && cargo test -p leash-core && cargo test -p leash-policy",
-    "test:sdk": "node --experimental-strip-types --test packages/leash-sdk/src/*.test.ts",
+    "test:sdk": "node --experimental-strip-types --test packages/leash-sdk/src/*.test.ts apps/radar/core.test.ts",
     "demo": "node --experimental-strip-types scripts/demo.ts",
     "demo:testnet": "./scripts/demo-testnet.sh",
-    "demo:client": "node --experimental-strip-types scripts/client-demo.ts"
+    "demo:client": "node --experimental-strip-types scripts/client-demo.ts",
+    "radar": "node --experimental-strip-types scripts/radar.ts scan",
+    "radar:serve": "node --experimental-strip-types scripts/radar.ts serve",
+    "leash": "node --experimental-strip-types scripts/leash.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0"

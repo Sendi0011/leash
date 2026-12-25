@@ -7,3 +7,5 @@ test_snapshots/
 .env
 .env.*
 !.env.example
+apps/radar/report.json
+apps/radar/state.json
