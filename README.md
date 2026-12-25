@@ -49,9 +49,8 @@ Budgets are denominated in USD. The agent can pay in USDC, EURC, or USDT0 and th
 
 - **`contracts/`**: Soroban policy contract and oracle-guard library (Rust).
 - **`packages/sdk`**: TypeScript client: policy setup, pre-flight checks, payment flow.
-- **`packages/cli`**: Stellar CLI plugin for paying x402 and MPP endpoints under a policy.
-- **`packages/mcp`**: MCP server so any agent can pay through Leash.
-- **`apps/radar`**: indexer and public dashboard for agent payments and denials on Stellar, plus the owner console (limits, revoke).
+- **`scripts/leash.ts`**: minimal CLI for reading policy config/state and running Radar.
+- **`apps/radar`**: minimal RPC event scan, JSON report/state, and local dashboard for policy events.
 - **`apps/demo`**: scripted scenarios that exercise the full path.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [WORKFLOW.md](WORKFLOW.md) for how the project is built and released.
@@ -67,8 +66,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [WORKFLOW.md](WORKFLOW
 | Testnet deployment | Working |
 | SDK (preflight + on-chain client) | Working (8 unit tests + testnet install/enforce/uninstall) |
 | Demo scenarios | Working (7 testnet scenarios, CLI-driven) |
-| Radar indexer and dashboard | Planned |
-| CLI plugin / MCP server | Planned |
+| Radar (minimal scan + local dashboard) | Working (RPC event scan; local report/state) |
+| CLI (read-only status/config/state) | Working (minimal) |
 | Mainnet canary deployment | Planned (gated, see [Mainnet](#mainnet)) |
 | External audit | Not started |
 
@@ -119,6 +118,16 @@ Denied scenarios fail in simulation (`HostError: Error(Contract, #N)`) and submi
 
 Verified run: install `3e0ab876b0877883a12c9a0495d5e29ef073a7b8c90a685c254778b874169b51`, enforce `eba530147aece356a55bc454d6d6d2791f769c950902d8ac2d290784e02c60a3`, uninstall `e2a6917c37df8650e9c5073659f7dd380059424854b873c80d404ac92efedc07`.
 
+## CLI and Radar
+
+```bash
+npm run leash -- status   # prints config/state or a decoded contract error
+npm run radar             # scans events and writes apps/radar/report.json + state.json
+npm run radar:serve       # serves local dashboard at http://localhost:8080
+```
+
+`leash status` decodes Soroban contract errors (for example `#1 NotInstalled`) instead of printing raw simulation failures. `radar` scans contract events from Soroban RPC (default recent window, or `LEASH_START_LEDGER`), writes `apps/radar/report.json` and `apps/radar/state.json`, and can load `apps/radar/denials.json` (entries with `source` = `simulation` | `failed_tx` | `preflight`) to label denials by source. RPC event history is retention-limited and network calls can fail; warnings are recorded in the report.
+
 ## Quickstart
 
 Commands verified today (testnet).
@@ -148,7 +157,7 @@ Mainnet use follows explicit gates: full test and fuzz suite, a documented threa
 
 ## Known limitations
 
-- Denied payments revert on-chain and emit no contract event. Radar identifies them from failed transactions and from SDK pre-flight reports, and labels the source of each.
+- Denied payments revert on-chain and emit no contract event. Radar scans on-chain policy events and can label denials from `apps/radar/denials.json` (`simulation`, `failed_tx`, `preflight`); it does not yet ingest failed transactions automatically.
 - Oracle coverage depends on which feeds exist for an asset on the target network.
 - Testnet lifecycle smoke and demo (`scripts/smoke-testnet.sh`, `scripts/demo-testnet.sh`) use the source identity's classic G account as `smart_account` and call `enforce` with a synthetic transfer context; they are not a full smart-account integration. Denied scenarios fail in simulation and produce no failed on-chain transaction hash.
 - Named mock: `contracts/leash-mock-oracle` (`LeashMockOracle`, deployed as mock A and mock B above) is a testnet-only configurable SEP-40 feed used solely for oracle-failure scenarios (stale, divergent, unavailable). It is not a price source and is not for production use. `UsdPegged` headline scenarios and the Reflector XLM/USD scenario use no mock.
