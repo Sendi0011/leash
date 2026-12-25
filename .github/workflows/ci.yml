@@ -14,6 +14,7 @@ jobs:
         with:
           targets: wasm32v1-none
           components: rustfmt, clippy
+      - uses: stellar/stellar-cli@v23.4.1
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
@@ -21,7 +22,7 @@ jobs:
       - name: Test
         run: cargo test -p leash-core -p leash-policy -p leash-mock-oracle
       - name: Build policy WASM
-        run: cargo build -p leash-policy --target wasm32v1-none --release
+        run: stellar contract build --manifest-path contracts/leash-policy/Cargo.toml
 
   sdk:
     runs-on: ubuntu-latest
