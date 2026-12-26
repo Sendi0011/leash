@@ -44,24 +44,36 @@ async function resolveStartLedger(): Promise<number> {
   return Math.max(2, latest.sequence - 20000);
 }
 
-export async function scanOnce(): Promise<RadarReport> {
+export async function scanOnce(options?: {
+  contractId?: string;
+  rpcUrl?: string;
+  startLedger?: number;
+  limit?: number;
+}): Promise<RadarReport> {
+  const contractId0 = options?.contractId ?? contractId;
+  const rpcUrl0 = options?.rpcUrl ?? rpcUrl;
+  const limit0 = options?.limit ?? limit;
+  const startLedgerEnv0 = options?.startLedger ?? startLedgerEnv;
+  const server0 = options?.rpcUrl ? new rpc.Server(rpcUrl0) : server;
   const warnings: string[] = [];
   const state = readJsonFile<RadarState>(statePath);
   const canResume =
     state !== null &&
-    state.contractId === contractId &&
-    state.rpcUrl === rpcUrl &&
+    state.contractId === contractId0 &&
+    state.rpcUrl === rpcUrl0 &&
     state.cursor !== null &&
-    startLedgerEnv === undefined;
-  const startLedger = await resolveStartLedger();
+    startLedgerEnv0 === undefined;
+  const startLedger = startLedgerEnv0 && Number.isFinite(startLedgerEnv0)
+    ? startLedgerEnv0
+    : Math.max(2, (await server0.getLatestLedger()).sequence - 20000);
   let cursor: string | undefined = canResume ? state?.cursor ?? undefined : undefined;
   const rows: EventRow[] = [];
 
   for (let i = 0; i < 40; i++) {
     try {
-      const res = await server.getEvents({
+      const res = await server0.getEvents({
         ...(cursor ? { cursor } : { startLedger }),
-        filters: [{ type: "contract", contractIds: [contractId] }],
+        filters: [{ type: "contract", contractIds: [contractId0] }],
         limit: 100,
       });
       for (const ev of res.events) {
@@ -70,13 +82,13 @@ export async function scanOnce(): Promise<RadarReport> {
         rows.push({
           ledger: ev.ledger,
           txHash: ev.txHash,
-          contractId: ev.contractId?.toString() ?? contractId,
+          contractId: ev.contractId?.toString() ?? contractId0,
           topic: decodeTopic(ev.topic),
           data: decodeData(ev.value),
           pagingToken,
         });
       }
-      if (rows.length >= limit || res.events.length === 0) break;
+      if (rows.length >= limit0 || res.events.length === 0) break;
       const last = res.events[res.events.length - 1] as { id?: string; pagingToken?: string } | undefined;
       const next = last?.id ?? last?.pagingToken;
       if (!next || next === cursor) break;
@@ -91,14 +103,14 @@ export async function scanOnce(): Promise<RadarReport> {
   const denials: DenialEntry[] = normalizeDenials(readJsonFile<unknown>(denialsPath));
   let latestLedger: number | null = null;
   try {
-    latestLedger = (await server.getLatestLedger()).sequence;
+    latestLedger = (await server0.getLatestLedger()).sequence;
   } catch (err) {
     warnings.push(`getLatestLedger failed: ${errorMessage(err)}`);
   }
   const generatedAt = new Date().toISOString();
   const report = buildReport({
-    contractId,
-    rpcUrl,
+    contractId: contractId0,
+    rpcUrl: rpcUrl0,
     startLedger,
     latestLedger,
     rows: unique,
@@ -109,8 +121,8 @@ export async function scanOnce(): Promise<RadarReport> {
 
   const nextCursor = unique[unique.length - 1]?.pagingToken ?? state?.cursor ?? null;
   const nextState: RadarState = {
-    contractId,
-    rpcUrl,
+    contractId: contractId0,
+    rpcUrl: rpcUrl0,
     cursor: nextCursor,
     lastLedger: unique[unique.length - 1]?.ledger ?? state?.lastLedger ?? null,
     updatedAt: generatedAt,
@@ -174,12 +186,15 @@ async function serve(): Promise<void> {
   process.on("SIGINT", () => { clearInterval(refresh); http.close(() => process.exit(0)); });
 }
 
-if (command === "serve") {
-  await serve();
-} else if (command === "scan") {
-  const report = await scanOnce();
-  console.log(JSON.stringify(report, (_k, v) => typeof v === "bigint" ? v.toString() : v, 2));
-} else {
-  console.error("usage: node --experimental-strip-types scripts/radar.ts [scan|serve]");
-  process.exit(1);
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  if (command === "serve") {
+    await serve();
+  } else if (command === "scan") {
+    const report = await scanOnce();
+    console.log(JSON.stringify(report, (_k, v) => typeof v === "bigint" ? v.toString() : v, 2));
+  } else {
+    console.error("usage: node --experimental-strip-types scripts/radar.ts [scan|serve]");
+    process.exit(1);
+  }
 }

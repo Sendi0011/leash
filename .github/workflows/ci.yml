@@ -42,3 +42,5 @@ jobs:
         run: pnpm run test:sdk
       - name: Local demo
         run: pnpm run demo
+      - name: Dependency audit (non-blocking)
+        run: pnpm audit --prod || true

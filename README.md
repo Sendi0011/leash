@@ -68,6 +68,7 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [WORKFLOW.md](WORKFLOW
 | Demo scenarios | Working (7 testnet scenarios, CLI-driven) |
 | Radar (minimal scan + local dashboard) | Working (RPC event scan; local report/state) |
 | CLI (read-only status/config/state) | Working (minimal) |
+| MCP server (status + radar scan) | Working (minimal, stdio) |
 | Mainnet canary deployment | Planned (gated, see [Mainnet](#mainnet)) |
 | External audit | Not started |
 
@@ -124,9 +125,10 @@ Verified run: install `3e0ab876b0877883a12c9a0495d5e29ef073a7b8c90a685c254778b87
 npm run leash -- status   # prints config/state or a decoded contract error
 npm run radar             # scans events and writes apps/radar/report.json + state.json
 npm run radar:serve       # serves local dashboard at http://localhost:8080
+npm run mcp               # stdio MCP server (tools: leash_status, leash_scan_radar)
 ```
 
-`leash status` decodes Soroban contract errors (for example `#1 NotInstalled`) instead of printing raw simulation failures. `radar` scans contract events from Soroban RPC (default recent window, or `LEASH_START_LEDGER`), writes `apps/radar/report.json` and `apps/radar/state.json`, and can load `apps/radar/denials.json` (entries with `source` = `simulation` | `failed_tx` | `preflight`) to label denials by source. RPC event history is retention-limited and network calls can fail; warnings are recorded in the report.
+`leash status` decodes Soroban contract errors (for example `#1 NotInstalled`) instead of printing raw simulation failures. `radar` scans contract events from Soroban RPC (default recent window, or `LEASH_START_LEDGER`), writes `apps/radar/report.json` and `apps/radar/state.json`, and can load `apps/radar/denials.json` (entries with `source` = `simulation` | `failed_tx` | `preflight`) to label denials by source. RPC event history is retention-limited and network calls can fail; warnings are recorded in the report. The MCP server exposes the same read-only status and radar scan over stdio for agent clients.
 
 ## Quickstart
 

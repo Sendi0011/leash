@@ -10,7 +10,8 @@
     "demo:client": "node --experimental-strip-types scripts/client-demo.ts",
     "radar": "node --experimental-strip-types scripts/radar.ts scan",
     "radar:serve": "node --experimental-strip-types scripts/radar.ts serve",
-    "leash": "node --experimental-strip-types scripts/leash.ts"
+    "leash": "node --experimental-strip-types scripts/leash.ts",
+    "mcp": "node --experimental-strip-types scripts/mcp-server.ts"
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0"
