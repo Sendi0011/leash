@@ -419,17 +419,10 @@ fn read_oracle_usd(e: &Env, p: &InstallParams, asset: &AssetConfig) -> Option<i1
         return None;
     }
     let med = median_i128(e, &prices)?;
-    if prices.len() > 1 {
-        let mut i = 0;
-        while i < prices.len() {
-            let px = prices.get(i).unwrap();
-            let diff = if px > med { px - med } else { med - px };
-            let bps = (diff.saturating_mul(10_000i128)) / med.max(1);
-            if bps > p.max_oracle_divergence_bps as i128 {
-                panic_with_error!(e, LeashError::OracleDivergent);
-            }
-            i += 1;
-        }
+    if prices.len() > 1
+        && oracle::divergence_exceeded_bps(e, &prices, med, p.max_oracle_divergence_bps)
+    {
+        panic_with_error!(e, LeashError::OracleDivergent);
     }
     Some(med)
 }

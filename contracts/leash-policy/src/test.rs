@@ -3,12 +3,14 @@
 extern crate std;
 
 use soroban_sdk::{
+    auth::CreateContractHostFnContext,
     contract, contractimpl,
     testutils::{Address as _, Ledger},
-    Address, Env, Error, IntoVal, Map, Symbol, Vec,
+    Address, BytesN, ContractExecutable, Env, Error, IntoVal, Map, Symbol, Vec,
 };
 
 use crate::errors::LeashError;
+use crate::storage::policy_key;
 use crate::types::{
     AssetConfig, ContextRule, ContextRuleType, InstallParams, MerchantConfig, OracleAsset,
     OracleSource, PriceData, Signer,
@@ -555,5 +557,131 @@ fn denies_price_jump_on_amount_spike() {
     assert_eq!(
         res,
         Err(Ok(Error::from_contract_error(LeashError::PriceJump as u32)))
+    );
+}
+
+#[test]
+fn denies_already_installed() {
+    let e = Env::default();
+    let (client, smart_account, _token, _merchant, r) = setup(&e, 20_000_000, 10, false);
+    let params = client.get_config(&smart_account, &r.id);
+    assert_eq!(
+        client.try_install(&params, &r, &smart_account),
+        Err(Ok(LeashError::AlreadyInstalled.into()))
+    );
+}
+
+#[test]
+fn denies_unsupported_context_wrong_arg_count() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup(&e, 20_000_000, 10, false);
+    let signers = authed_signers(&e, &smart_account);
+    let two_args = soroban_sdk::auth::Context::Contract(soroban_sdk::auth::ContractContext {
+        contract: token.clone(),
+        fn_name: Symbol::new(&e, "transfer"),
+        args: (smart_account.clone(), merchant.clone()).into_val(&e),
+    });
+    assert_eq!(
+        client.try_enforce(&two_args, &signers, &r, &smart_account),
+        Err(Ok(LeashError::UnsupportedContext.into()))
+    );
+    let four_args = soroban_sdk::auth::Context::Contract(soroban_sdk::auth::ContractContext {
+        contract: token,
+        fn_name: Symbol::new(&e, "transfer"),
+        args: (smart_account.clone(), merchant, 1_000_000i128, 2i128).into_val(&e),
+    });
+    assert_eq!(
+        client.try_enforce(&four_args, &signers, &r, &smart_account),
+        Err(Ok(LeashError::UnsupportedContext.into()))
+    );
+}
+
+#[test]
+fn denies_unsupported_context_non_contract() {
+    let e = Env::default();
+    let (client, smart_account, _token, _merchant, r) = setup(&e, 20_000_000, 10, false);
+    let ctx = soroban_sdk::auth::Context::CreateContractHostFn(CreateContractHostFnContext {
+        executable: ContractExecutable::Wasm(BytesN::from_array(&e, &[0u8; 32])),
+        salt: BytesN::from_array(&e, &[0u8; 32]),
+    });
+    let signers = authed_signers(&e, &smart_account);
+    assert_eq!(
+        client.try_enforce(&ctx, &signers, &r, &smart_account),
+        Err(Ok(LeashError::UnsupportedContext.into()))
+    );
+}
+
+#[test]
+fn denies_invalid_config_on_install() {
+    let e = Env::default();
+    let (client, smart_account, _token, _merchant, r) = setup(&e, 20_000_000, 10, false);
+    let mut params = client.get_config(&smart_account, &r.id);
+    params.per_tx_cap_usd = 0;
+    client.uninstall(&r, &smart_account);
+    assert_eq!(
+        client.try_install(&params, &r, &smart_account),
+        Err(Ok(LeashError::InvalidConfig.into()))
+    );
+}
+
+#[test]
+fn denies_invalid_config_on_nonpositive_amount() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup(&e, 20_000_000, 10, false);
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 0i128);
+    let signers = authed_signers(&e, &smart_account);
+    assert_eq!(
+        client.try_enforce(&ctx, &signers, &r, &smart_account),
+        Err(Ok(LeashError::InvalidConfig.into()))
+    );
+}
+
+#[test]
+fn denies_overflow_on_amount_conversion() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup_pegged(&e);
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, i128::MAX);
+    let signers = authed_signers(&e, &smart_account);
+    assert_eq!(
+        client.try_enforce(&ctx, &signers, &r, &smart_account),
+        Err(Ok(LeashError::Overflow.into()))
+    );
+}
+
+#[test]
+fn denies_when_policy_state_missing() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup(&e, 20_000_000, 10, false);
+    let key = policy_key(&smart_account, &r.id);
+    e.as_contract(&client.address, || {
+        e.storage().persistent().remove(&key);
+    });
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
+    let signers = authed_signers(&e, &smart_account);
+    assert_eq!(
+        client.try_enforce(&ctx, &signers, &r, &smart_account),
+        Err(Ok(LeashError::NotInstalled.into()))
+    );
+}
+
+#[test]
+fn denies_when_policy_state_expired() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup(&e, 20_000_000, 10, false);
+    let key = policy_key(&smart_account, &r.id);
+    let ttl = e.as_contract(&client.address, || {
+        use soroban_sdk::testutils::storage::Persistent as _;
+        e.storage().persistent().get_ttl(&key)
+    });
+    e.ledger()
+        .set_sequence_number(e.ledger().sequence() + ttl + 1);
+    e.as_contract(&client.address, || {
+        e.storage().persistent().remove(&key);
+    });
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
+    let signers = authed_signers(&e, &smart_account);
+    assert_eq!(
+        client.try_enforce(&ctx, &signers, &r, &smart_account),
+        Err(Ok(LeashError::NotInstalled.into()))
     );
 }

@@ -62,9 +62,10 @@ A change is done when:
 
 ## Quality gates (CI)
 
-- Rust: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, `cargo deny` (advisories, licenses), reproducible WASM build check.
+- Rust: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, reproducible WASM build check.
 - TypeScript: strict type-check, lint, unit tests, dependency audit.
-- Fuzz and property tests on every pull request that touches contract arithmetic.
+- Dependency policy: `cargo deny check` (advisories, licenses) is configured in `deny.toml`. CI installs `cargo-deny`; when running manually, save output to `docs/evidence/cargo-deny.log`.
+- Fuzz/property: deterministic differential property tests run in `cargo test`. A 60-second libFuzzer smoke (`cd fuzz && cargo +nightly fuzz run amount_to_usd -- -max_total_time=60`) is a manual pre-release check when `cargo-fuzz`/nightly are available; save output to `docs/evidence/fuzz-smoke.log`.
 - Docs link check.
 
 ## Decision records

@@ -42,3 +42,49 @@ pub fn validate_freshness(
     }
     Some(data.price)
 }
+
+pub fn divergence_exceeded_bps(
+    e: &crate::Env,
+    prices: &soroban_sdk::Vec<i128>,
+    med: i128,
+    max_bps: u32,
+) -> bool {
+    let mut i = 0;
+    while i < prices.len() {
+        let px = prices.get(i).unwrap();
+        let diff = if px > med { px - med } else { med - px };
+        let bps = (diff.saturating_mul(10_000i128)) / med.max(1);
+        if bps > max_bps as i128 {
+            return true;
+        }
+        i += 1;
+    }
+    let _ = e;
+    false
+}
+
+#[cfg(test)]
+mod tests {
+    extern crate std;
+    use super::divergence_exceeded_bps;
+    use leash_core::oracle_divergence_exceeded_bps as core_divergence;
+    use soroban_sdk::{Env, Vec};
+
+    #[test]
+    fn divergence_matches_core() {
+        let e = Env::default();
+        let prices = [1i128, 100, 105, 110, 200];
+        let medians = [1i128, 100, 105];
+        let bps_values = [0u32, 100, 500, 10_000];
+        for med in medians {
+            for bps in bps_values {
+                let contract_vec: Vec<i128> = Vec::from_slice(&e, &prices);
+                assert_eq!(
+                    divergence_exceeded_bps(&e, &contract_vec, med, bps),
+                    core_divergence(&prices, med, bps),
+                    "med={med},bps={bps}"
+                );
+            }
+        }
+    }
+}

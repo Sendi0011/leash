@@ -1150,6 +1150,7 @@ dependencies = [
 name = "leash-policy"
 version = "0.1.0"
 dependencies = [
+ "leash-core",
  "soroban-sdk",
 ]
 
