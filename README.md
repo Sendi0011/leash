@@ -128,7 +128,7 @@ npm run radar:serve       # serves local dashboard at http://localhost:8080
 npm run mcp               # stdio MCP server (tools: leash_status, leash_scan_radar)
 ```
 
-`leash status` decodes Soroban contract errors (for example `#1 NotInstalled`) instead of printing raw simulation failures. `radar` scans contract events from Soroban RPC (default recent window, or `LEASH_START_LEDGER`), writes `apps/radar/report.json` and `apps/radar/state.json`, and can load `apps/radar/denials.json` (entries with `source` = `simulation` | `failed_tx` | `preflight`) to label denials by source. RPC event history is retention-limited and network calls can fail; warnings are recorded in the report. The MCP server exposes the same read-only status and radar scan over stdio for agent clients.
+`leash status` decodes Soroban contract errors (for example `#1 NotInstalled`) instead of printing raw simulation failures. `radar` scans contract events from Soroban RPC (default recent window, or `LEASH_START_LEDGER`), writes `apps/radar/report.json` and `apps/radar/state.json`, and can load `apps/radar/denials.json` (entries with `source` = `simulation` | `failed_tx` | `preflight`) to label denials by source. Record denials with `npm run leash -- record-denial simulation 10 <txHash>`. RPC event history is retention-limited and network calls can fail; warnings are recorded in the report. The MCP server exposes the same read-only status and radar scan over stdio for agent clients.
 
 ## Quickstart
 
@@ -165,7 +165,7 @@ Mainnet use follows explicit gates: full test and fuzz suite, a documented threa
 
 ## Known limitations
 
-- Denied payments revert on-chain and emit no contract event. Radar scans on-chain policy events and can label denials from `apps/radar/denials.json` (`simulation`, `failed_tx`, `preflight`); it does not yet ingest failed transactions automatically.
+- Denied payments revert on-chain and emit no contract event. Radar scans on-chain policy events and can label denials from `apps/radar/denials.json` (`simulation`, `failed_tx`, `preflight`) recorded via `npm run leash -- record-denial ...`; it does not auto-ingest failed transactions from RPC yet.
 - Oracle coverage depends on which feeds exist for an asset on the target network.
 - Testnet lifecycle smoke and demo (`scripts/smoke-testnet.sh`, `scripts/demo-testnet.sh`) use the source identity's classic G account as `smart_account` and call `enforce` with a synthetic transfer context; they are not a full smart-account integration. Denied scenarios fail in simulation and produce no failed on-chain transaction hash.
 - Named mock: `contracts/leash-mock-oracle` (`LeashMockOracle`, deployed as mock A and mock B above) is a testnet-only configurable SEP-40 feed used solely for oracle-failure scenarios (stale, divergent, unavailable). It is not a price source and is not for production use. `UsdPegged` headline scenarios and the Reflector XLM/USD scenario use no mock.

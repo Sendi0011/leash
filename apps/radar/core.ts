@@ -146,3 +146,9 @@ export function writeJsonAtomic(path: string, value: unknown): void {
   writeFileSync(tmp, `${JSON.stringify(value, (_k, v) => typeof v === "bigint" ? v.toString() : v, 2)}\n`);
   renameSync(tmp, path);
 }
+
+export function appendDenial(path: string, denial: { source: DenialSource; code: number; txHash?: string; reason?: string }): void {
+  const existing = normalizeDenials(readJsonFile<unknown>(path));
+  const next = normalizeDenials([...existing, denial]);
+  writeJsonAtomic(path, next);
+}
