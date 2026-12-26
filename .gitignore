@@ -9,3 +9,4 @@ test_snapshots/
 !.env.example
 apps/radar/report.json
 apps/radar/state.json
+apps/radar/denials.json
