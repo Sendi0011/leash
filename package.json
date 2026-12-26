@@ -15,5 +15,11 @@
   },
   "dependencies": {
     "@stellar/stellar-sdk": "17.4.0"
-  }
+  },
+  "pnpm": {
+    "overrides": {
+      "axios": "1.22.0"
+    }
+  },
+  "packageManager": "pnpm@9.15.9"
 }
