@@ -24,7 +24,7 @@ Usage:
   node --experimental-strip-types scripts/leash.ts config
   node --experimental-strip-types scripts/leash.ts state
   node --experimental-strip-types scripts/leash.ts radar
-  node --experimental-strip-types scripts/leash.ts record-denial <simulation|failed_tx|preflight> <code> [txHash]
+  node --experimental-strip-types scripts/leash.ts record-denial <simulation|failed_tx|preflight|rpc_scan_unavailable> <code> [txHash]
 
 Env:
   LEASH_POLICY_CONTRACT_ID  policy contract (default: current testnet deployment)
@@ -60,13 +60,13 @@ if (command === "record-denial") {
   const source = process.argv[3];
   const code = Number(process.argv[4]);
   const txHash = process.argv[5];
-  if (!source || !["simulation", "failed_tx", "preflight"].includes(source) || !Number.isInteger(code)) {
+  if (!source || !["simulation", "failed_tx", "preflight", "rpc_scan_unavailable"].includes(source) || !Number.isInteger(code)) {
     usage();
     process.exit(1);
   }
   const { appendDenial } = await import("../apps/radar/core.ts");
   const path = `${process.cwd()}/apps/radar/denials.json`;
-  appendDenial(path, { source: source as "simulation"|"failed_tx"|"preflight", code, ...(txHash ? { txHash } : {}) });
+  appendDenial(path, { source: source as any, code, ...(txHash ? { txHash } : {}) });
   console.log(printJson({ recorded: { source, code, ...(txHash ? { txHash } : {}) }, path }));
   process.exit(0);
 }

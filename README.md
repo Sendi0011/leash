@@ -93,7 +93,7 @@ Transaction hashes from the lifecycle smoke on the first policy (`CAJIUB...VVS`)
 
 ## Testnet demo
 
-One command runs all seven scenarios against the current policy and prints each outcome and transaction hash:
+One command runs the demo scenarios against the current policy and prints each outcome and transaction hash (denied scenarios fail in simulation and produce no tx hash):
 
 ```bash
 STELLAR_SOURCE_ACCOUNT=leash ./scripts/demo-testnet.sh
@@ -101,17 +101,18 @@ STELLAR_SOURCE_ACCOUNT=leash ./scripts/demo-testnet.sh
 
 Replace `leash` with your own funded Stellar CLI identity name. All scenarios use a synthetic `transfer` context from the source identity's classic G account to sentinel merchant `GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF`, install a policy for a distinct rule ID, and uninstall it afterwards so reruns are clean. Set `LEASH_POLICY_CONTRACT_ID` to target a different deployed policy.
 
-| Scenario | Asset / feed | Expected outcome | Representative tx |
+| Scenario | Asset / feed | Expected outcome (denials = simulation failure, no tx hash) | Representative tx |
 |---|---|---|---|
 | 1. Allow 0.50 USD | LUSD `UsdPegged`, no oracle | `PolicyInstalled`, `PaymentEnforced` (`usd_value=5000000`), `PolicyUninstalled` | `208f1f5d3824036aa643005f52a66c80c57cab14cc0755cebec36f8d071731e3` |
-| 2. Over-budget | LUSD `UsdPegged`, no oracle | 0.60 USD allowed, second 0.60 USD denied `Contract #10` (`BudgetExceeded`) | `231aba7dbf1a9f11d7e9e65cc504a2dccb1082cd63634da712a48ed64c8399f9` |
-| 3. Price-jump | LUSD `UsdPegged`, no oracle | 0.50 USD baseline allowed, 5.00 USD denied `Contract #9` (`PriceJump`) | `d41c0b1189a7548c1e9410ea6789822e26f492a0ef31905a85ff71e5ff67db8d` |
-| 4. Oracle stale | Named mock A | Denied `Contract #11` (`OracleStale`) | `09b7ce580f24acbdb104de2e93bf4a2a2138ec9d8cf2a6cf828e4f26cf9eaa5c` |
-| 5. Oracle divergent | Named mocks A + B | Denied `Contract #12` (`OracleDivergent`) | `a6034307a47daac23a2e047cf89869b54cc301677c58bd0fe8f4a1fb9a0ca4a0` |
-| 6. Oracle unavailable | Named mock A | Denied `Contract #13` (`OracleUnavailable`) | `7177d9b1b76fdb092fb3e1ae62a1c3410aca86a42dea8aae8d4bb521b3c94340` |
-| 7. Live XLM/USD | Reflector `CCYOZJ...` | 1 XLM allowed at live price (`usd_value=1190381`) | `02a0d1acb466b909157c083fef04fb578f4457f2979d8ab99f11b6440ce0b23c` |
+| 2. Over-budget | LUSD `UsdPegged`, no oracle | 0.60 USD allowed, second 0.60 USD denied `Contract #10` (`BudgetExceeded`) | allow: `231aba7dbf1a9f11d7e9e65cc504a2dccb1082cd63634da712a48ed64c8399f9`; denial: no tx (simulation) |
+| 3. Price-jump | LUSD `UsdPegged`, no oracle | 0.50 USD baseline allowed, 5.00 USD denied `Contract #9` (`PriceJump`) | allow: `d41c0b1189a7548c1e9410ea6789822e26f492a0ef31905a85ff71e5ff67db8d`; denial: no tx (simulation) |
+| 4. Merchant not allowlisted | LUSD `UsdPegged`, no oracle | Denied `Contract #6` (`MerchantNotAllowed`) | no tx (simulation) |
+| 5. Oracle stale | Named mock A | Denied `Contract #11` (`OracleStale`) | no tx (simulation) |
+| 6. Oracle divergent | Named mocks A + B | Denied `Contract #12` (`OracleDivergent`) | no tx (simulation) |
+| 7. Oracle unavailable | Named mock A | Denied `Contract #13` (`OracleUnavailable`) | no tx (simulation) |
+| 8. Live XLM/USD | Reflector `CCYOZJ...` | 1 XLM allowed at live price (`usd_value=1190381`) | `02a0d1acb466b909157c083fef04fb578f4457f2979d8ab99f11b6440ce0b23c` |
 
-Denied scenarios fail in simulation (`HostError: Error(Contract, #N)`) and submit no transaction; allowed/enforced calls and all installs/uninstalls produce the printed tx hashes. Complete hashes for the verified run are in `/tmp/leash-demo-portable2.log`.
+Denied scenarios fail in simulation (`HostError: Error(Contract, #N)`) and submit no transaction; allowed/enforced calls and all installs/uninstalls produce the printed tx hashes. Evidence: `docs/deployments/testnet-v0.1.0.md`.
 
 ## TypeScript client
 
@@ -128,7 +129,7 @@ npm run radar:serve       # serves local dashboard at http://localhost:8080
 npm run mcp               # stdio MCP server (tools: leash_status, leash_scan_radar)
 ```
 
-`leash status` decodes Soroban contract errors (for example `#1 NotInstalled`) instead of printing raw simulation failures. `radar` scans contract events from Soroban RPC (default recent window, or `LEASH_START_LEDGER`), writes `apps/radar/report.json` and `apps/radar/state.json`, and can load `apps/radar/denials.json` (entries with `source` = `simulation` | `failed_tx` | `preflight`) to label denials by source. Record denials with `npm run leash -- record-denial simulation 10 <txHash>`. RPC event history is retention-limited and network calls can fail; warnings are recorded in the report. The MCP server exposes the same read-only status and radar scan over stdio for agent clients.
+`leash status` decodes Soroban contract errors (for example `#1 NotInstalled`) instead of printing raw simulation failures. `radar` scans contract events from Soroban RPC (default recent window, or `LEASH_START_LEDGER`), writes `apps/radar/report.json` and `apps/radar/state.json`, and can load `apps/radar/denials.json` (entries with `source` = `simulation` | `failed_tx` | `preflight` | `rpc_scan_unavailable`) to label denials by source. Record denials with `npm run leash -- record-denial simulation 10 <txHash>`. RPC event history is retention-limited and network calls can fail; warnings are recorded in the report. The MCP server exposes the same read-only status and radar scan over stdio for agent clients.
 
 ## Quickstart
 
@@ -149,7 +150,7 @@ STELLAR_SOURCE_ACCOUNT=leash ./scripts/demo-testnet.sh
 LEASH_SECRET_KEY="$(stellar keys secret leash -q)" pnpm demo:client
 ```
 
-Use any funded testnet identity name in place of `leash`. `deploy-testnet.sh` prints a new `LEASH_POLICY_CONTRACT_ID`; pass it as `LEASH_POLICY_CONTRACT_ID=<id>` to `smoke-testnet.sh`, `demo-testnet.sh`, or `demo:client` to target that deployment. Otherwise those commands target the current verified testnet policy `CDGM5PJMVKICPCO2SKDGSI5LN6WJPZWV6CHLT5E3PRLKZLSAE2QOQAT5`. The smoke script installs a policy, reads config/state, exercises admin setters, checks that `enforce` denies while paused, and uninstalls. The demo script runs the seven scenarios in [Testnet demo](#testnet-demo).
+Use any funded testnet identity name in place of `leash`. `deploy-testnet.sh` prints a new `LEASH_POLICY_CONTRACT_ID`; pass it as `LEASH_POLICY_CONTRACT_ID=<id>` to `smoke-testnet.sh`, `demo-testnet.sh`, or `demo:client` to target that deployment. Otherwise those commands target the current verified testnet policy `CDGM5PJMVKICPCO2SKDGSI5LN6WJPZWV6CHLT5E3PRLKZLSAE2QOQAT5`. The smoke script installs a policy, reads config/state, exercises admin setters, checks that `enforce` denies while paused, and uninstalls. The demo script runs the eight scenarios in [Testnet demo](#testnet-demo).
 
 ## Security
 
@@ -167,10 +168,13 @@ Mainnet use follows explicit gates: full test and fuzz suite, a documented threa
 
 - Denied payments revert on-chain and emit no contract event. Radar scans on-chain policy events and can label denials from `apps/radar/denials.json` (`simulation`, `failed_tx`, `preflight`) recorded via `npm run leash -- record-denial ...`; it does not auto-ingest failed transactions from RPC yet.
 - Oracle coverage depends on which feeds exist for an asset on the target network.
-- Testnet lifecycle smoke and demo (`scripts/smoke-testnet.sh`, `scripts/demo-testnet.sh`) use the source identity's classic G account as `smart_account` and call `enforce` with a synthetic transfer context; they are not a full smart-account integration. Denied scenarios fail in simulation and produce no failed on-chain transaction hash.
+- No real token transfer gated end-to-end on testnet yet. `scripts/smoke-testnet.sh` and `scripts/demo-testnet.sh` use the source identity's classic G account as `smart_account` and call `enforce` with a synthetic transfer context (policy decision only). Denied scenarios fail in simulation and produce no failed on-chain transaction hash.
 - Named mock: `contracts/leash-mock-oracle` (`LeashMockOracle`, deployed as mock A and mock B above) is a testnet-only configurable SEP-40 feed used solely for oracle-failure scenarios (stale, divergent, unavailable). It is not a price source and is not for production use. `UsdPegged` headline scenarios and the Reflector XLM/USD scenario use no mock.
 - ABI risk: Leash uses a standalone OZ-shaped `Policy` interface (ADR-0001) because `stellar-accounts 0.8.0` pins `soroban-sdk 28` while this repo pins `30.0.0`. XDR compatibility with a deployed OZ smart account is not yet verified on-chain.
-- Oracle risk: MVP freshness uses a 5s/ledger approximation of `max_oracle_age_ledgers` (ADR-0004), the live `OracleQuoted` scenario uses a single Reflector source, and single-baseline price jump replaces the designed per-merchant ceiling and bounded history.
+- Source hardening after the verified deploy: `enforce` now rejects empty `authenticated_signers` (`UnauthorizedSigner`) and requires transfer `from == smart_account` and `to != smart_account`. These changes are in source; redeploy is required before the verified testnet ID reflects them.
+- Oracle risk: MVP freshness uses a 5s/ledger approximation of `max_oracle_age_ledgers` (ADR-0004) and the live `OracleQuoted` scenario uses a single Reflector source.
+- Price-jump guard: MVP uses a ratcheting baseline (first accepted amount sets baseline; later amounts may not exceed baseline * (10000 + `price_jump_bps`) / 10000; baseline advances on accepted payments). It is not a per-merchant ceiling and not bounded history.
+- `new_merchant_daily_cap_usd` is the legacy field name for the new-merchant per-transaction USD cap (applied when `MerchantConfig.is_new` is true); renaming would break the deployed ABI.
 
 ## Development
 

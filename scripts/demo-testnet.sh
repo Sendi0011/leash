@@ -147,7 +147,7 @@ enforce() {
   write_context "$ctx" "$token" "$amount"
   expect_ok "$label" invoke --send yes -- enforce \
     --smart_account "$SMART_ACCOUNT" \
-    --authenticated_signers '[]' \
+    --authenticated_signers "[{\"Delegated\":\"$SMART_ACCOUNT\"}]" \
     --context_rule-file-path "$rule" \
     --context-file-path "$ctx"
 }
@@ -157,14 +157,14 @@ deny() {
   write_context "$ctx" "$token" "$amount"
   expect_denied "$label" "$code" invoke --send no -- enforce \
     --smart_account "$SMART_ACCOUNT" \
-    --authenticated_signers '[]' \
+    --authenticated_signers "[{\"Delegated\":\"$SMART_ACCOUNT\"}]" \
     --context_rule-file-path "$rule" \
     --context-file-path "$ctx"
 }
 
 echo "Policy: $POLICY_ID  Smart account: $SMART_ACCOUNT"
 
-for id in 10 20 30 40 50 60 70; do
+for id in 10 20 30 35 40 50 60 70; do
   write_rule "$TMPDIR_DEMO/rule-$id.json" "$id"
 done
 
@@ -172,34 +172,54 @@ expect_ok "mock A fresh" mock_invoke "$MOCK_A" --send yes -- set_price --price 1
 expect_ok "mock B divergent" mock_invoke "$MOCK_B" --send yes -- set_price --price 140000000 --timestamp "$(now_ts)"
 expect_ok "mock A available" mock_invoke "$MOCK_A" --send yes -- set_unavailable --unavailable false
 
-echo "--- Scenario 1/7: allow (UsdPegged, no oracle) ---"
+echo "--- Scenario 1/8: allow (UsdPegged, no oracle) ---"
 write_params "$TMPDIR_DEMO/p10.json" true 100000000 200000000 500 "[]" 7 "LUSD"
 install_policy 10 "$TMPDIR_DEMO/p10.json" "$TMPDIR_DEMO/rule-10.json"
 enforce "allow 0.50 USD" 10 "$LUSD" 5000000 "$TMPDIR_DEMO/ctx.json" "$TMPDIR_DEMO/rule-10.json"
 uninstall_policy 10 "$TMPDIR_DEMO/rule-10.json"
 
-echo "--- Scenario 2/7: over-budget (UsdPegged, no oracle) ---"
+echo "--- Scenario 2/8: over-budget (UsdPegged, no oracle) ---"
 write_params "$TMPDIR_DEMO/p20.json" true 10000000 10000000 10000 "[]" 7 "LUSD"
 install_policy 20 "$TMPDIR_DEMO/p20.json" "$TMPDIR_DEMO/rule-20.json"
 enforce "budget spend 0.60 USD" 20 "$LUSD" 6000000 "$TMPDIR_DEMO/ctx.json" "$TMPDIR_DEMO/rule-20.json"
 deny "over-budget (expect #10)" 10 20 "$LUSD" 6000000 "$TMPDIR_DEMO/ctx.json" "$TMPDIR_DEMO/rule-20.json"
 uninstall_policy 20 "$TMPDIR_DEMO/rule-20.json"
 
-echo "--- Scenario 3/7: price-jump (UsdPegged, no oracle) ---"
+echo "--- Scenario 3/8: price-jump (UsdPegged, no oracle) ---"
 write_params "$TMPDIR_DEMO/p30.json" true 100000000 500000000 500 "[]" 7 "LUSD"
 install_policy 30 "$TMPDIR_DEMO/p30.json" "$TMPDIR_DEMO/rule-30.json"
 enforce "baseline 0.50 USD" 30 "$LUSD" 5000000 "$TMPDIR_DEMO/ctx.json" "$TMPDIR_DEMO/rule-30.json"
 deny "price-jump (expect #9)" 9 30 "$LUSD" 50000000 "$TMPDIR_DEMO/ctx.json" "$TMPDIR_DEMO/rule-30.json"
 uninstall_policy 30 "$TMPDIR_DEMO/rule-30.json"
 
-echo "--- Scenario 4/7: oracle stale (named mock) ---"
+
+echo "--- Scenario 4/8: merchant not allowlisted (deny #6) ---"
+write_params "$TMPDIR_DEMO/p35.json" true 10000000 20000000 500 "[]" 7 "LUSD"
+install_policy 35 "$TMPDIR_DEMO/p35.json" "$TMPDIR_DEMO/rule-35.json"
+write_context "$TMPDIR_DEMO/ctx-bad.json" "$LUSD" 5000000
+python3 - <<'PY2'
+import json
+p='$TMPDIR_DEMO/ctx-bad.json'
+d=json.load(open(p))
+d['args'][1]={'address':'GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB'}
+open(p,'w').write(json.dumps(d))
+PY2
+expect_denied "merchant not allowlisted (expect #6)" 6 invoke --send no -- enforce \
+  --smart_account "$SMART_ACCOUNT" \
+  --authenticated_signers "[{\"Delegated\":\"$SMART_ACCOUNT\"}]" \
+  --context_rule-file-path "$TMPDIR_DEMO/rule-35.json" \
+  --context-file-path "$TMPDIR_DEMO/ctx-bad.json"
+uninstall_policy 35 "$TMPDIR_DEMO/rule-35.json"
+
+echo "--- Scenario 5/8: oracle stale (named mock) ---"
+
 expect_ok "mock A stale" mock_invoke "$MOCK_A" --send yes -- set_price --price 100000000 --timestamp "$(( $(now_ts) - 10000 ))"
 write_params "$TMPDIR_DEMO/p40.json" false 100000000 200000000 10000 "[{\"contract\":\"$MOCK_A\",\"max_age_ledgers\":100}]" 8 "USDC"
 install_policy 40 "$TMPDIR_DEMO/p40.json" "$TMPDIR_DEMO/rule-40.json"
 deny "oracle stale (expect #11)" 11 40 "$LUSD" 5000000 "$TMPDIR_DEMO/ctx.json" "$TMPDIR_DEMO/rule-40.json"
 uninstall_policy 40 "$TMPDIR_DEMO/rule-40.json"
 
-echo "--- Scenario 5/7: oracle divergent (named mocks) ---"
+echo "--- Scenario 6/8: oracle divergent (named mocks) ---"
 expect_ok "mock A fresh" mock_invoke "$MOCK_A" --send yes -- set_price --price 100000000 --timestamp "$(now_ts)"
 expect_ok "mock B divergent" mock_invoke "$MOCK_B" --send yes -- set_price --price 140000000 --timestamp "$(now_ts)"
 write_params "$TMPDIR_DEMO/p50.json" false 100000000 200000000 10000 "[{\"contract\":\"$MOCK_A\",\"max_age_ledgers\":100},{\"contract\":\"$MOCK_B\",\"max_age_ledgers\":100}]" 8 "USDC"
@@ -207,7 +227,7 @@ install_policy 50 "$TMPDIR_DEMO/p50.json" "$TMPDIR_DEMO/rule-50.json"
 deny "oracle divergent (expect #12)" 12 50 "$LUSD" 5000000 "$TMPDIR_DEMO/ctx.json" "$TMPDIR_DEMO/rule-50.json"
 uninstall_policy 50 "$TMPDIR_DEMO/rule-50.json"
 
-echo "--- Scenario 6/7: oracle unavailable (named mock) ---"
+echo "--- Scenario 7/8: oracle unavailable (named mock) ---"
 expect_ok "mock A unavailable" mock_invoke "$MOCK_A" --send yes -- set_unavailable --unavailable true
 write_params "$TMPDIR_DEMO/p60.json" false 100000000 200000000 10000 "[{\"contract\":\"$MOCK_A\",\"max_age_ledgers\":100}]" 8 "USDC"
 install_policy 60 "$TMPDIR_DEMO/p60.json" "$TMPDIR_DEMO/rule-60.json"
@@ -215,7 +235,7 @@ deny "oracle unavailable (expect #13)" 13 60 "$LUSD" 5000000 "$TMPDIR_DEMO/ctx.j
 uninstall_policy 60 "$TMPDIR_DEMO/rule-60.json"
 expect_ok "mock A available" mock_invoke "$MOCK_A" --send yes -- set_unavailable --unavailable false
 
-echo "--- Scenario 7/7: live Reflector XLM/USD feed (OracleQuoted) ---"
+echo "--- Scenario 8/8: live Reflector XLM/USD feed (OracleQuoted) ---"
 python3 - "$TMPDIR_DEMO/p70.json" "$XLM_SAC" "$REFLECTOR" <<'PY'
 import json, sys
 path, token, reflector = sys.argv[1:4]

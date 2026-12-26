@@ -13,6 +13,7 @@ Leash policy contracts will implement the OpenZeppelin `Policy` trait shape (Sor
 
 - `install(e, install_params, context_rule, smart_account)` stores/validates policy config for a `(smart_account, context_rule)` binding. Must be authorized by `smart_account`.
 - `enforce(e, context, authenticated_signers, context_rule, smart_account)` is called during smart-account authorization. It performs validation and may mutate policy state. It must panic/error when policy conditions are not met. Must be authorized by `smart_account`.
+- `enforce` rejects an empty `authenticated_signers` list (`UnauthorizedSigner`) and only accepts a transfer context where `from == smart_account` and `to != smart_account`.
 - `uninstall(e, context_rule, smart_account)` cleans up policy state and must panic if not installed. Must be authorized by `smart_account`.
 
 There is no `can_enforce` method in the OZ `Policy` trait. Read-only preflight is a Leash SDK/simulation concern (separate from OZ policy trait). Policy sharing is possible but Leash will use one policy instance/state namespace per smart account + context rule to avoid cross-tenant risk.
@@ -23,7 +24,7 @@ Leash will treat `enforce` as the on-chain gate: smart account authorization suc
 
 - Contract interface must match OZ trait argument ordering/types exactly when compiled against the pinned OZ `stellar-accounts` crate version selected in Phase 1.
 - SDK cannot rely on an on-chain dry-run hook from OZ policy trait; it will use simulation (`simulateTransaction`) and mirror checks.
-- Any policy that can pass with empty signers is unsafe; Leash policy will explicitly validate context and signer/rule expectations.
+- Any policy that can pass with empty signers is unsafe; Leash policy rejects an empty `authenticated_signers` list with `UnauthorizedSigner` and validates the transfer context binds `from == smart_account`.
 
 ## Sources
 

@@ -41,6 +41,12 @@ fn rule(e: &Env) -> ContextRule {
     }
 }
 
+fn authed_signers(e: &Env, smart_account: &Address) -> Vec<Signer> {
+    let mut signers = Vec::new(e);
+    signers.push_back(Signer::Delegated(smart_account.clone()));
+    signers
+}
+
 #[contract]
 struct StaleOracle;
 
@@ -230,7 +236,7 @@ fn allows_transfer_within_limits() {
     let e = Env::default();
     let (client, smart_account, token, merchant, r) = setup(&e, 20_000_000, 10, false);
     let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
-    let signers: Vec<Signer> = Vec::new(&e);
+    let signers = authed_signers(&e, &smart_account);
     client.enforce(&ctx, &signers, &r, &smart_account);
 }
 
@@ -240,9 +246,12 @@ fn denies_unallowlisted_merchant() {
     let (client, smart_account, token, _merchant, r) = setup(&e, 20_000_000, 10, false);
     let bad = Address::generate(&e);
     let ctx = transfer_ctx(&e, &token, &smart_account, &bad, 1_000_000i128);
-    let signers: Vec<Signer> = Vec::new(&e);
-    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
-    assert!(res.is_err());
+    let signers = authed_signers(&e, &smart_account);
+    let err = client
+        .try_enforce(&ctx, &signers, &r, &smart_account)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, LeashError::MerchantNotAllowed.into());
 }
 
 #[test]
@@ -250,9 +259,12 @@ fn denies_when_paused() {
     let e = Env::default();
     let (client, smart_account, token, merchant, r) = setup(&e, 20_000_000, 10, true);
     let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
-    let signers: Vec<Signer> = Vec::new(&e);
-    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
-    assert!(res.is_err());
+    let signers = authed_signers(&e, &smart_account);
+    let err = client
+        .try_enforce(&ctx, &signers, &r, &smart_account)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, LeashError::Paused.into());
 }
 
 #[test]
@@ -261,39 +273,48 @@ fn denies_over_per_tx_cap() {
     let (client, smart_account, token, merchant, r) = setup(&e, 100_000_000, 10, false);
     // 20 tokens at $1 => $20, cap is $10.
     let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 20_000_000i128);
-    let signers: Vec<Signer> = Vec::new(&e);
-    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
-    assert!(res.is_err());
+    let signers = authed_signers(&e, &smart_account);
+    let err = client
+        .try_enforce(&ctx, &signers, &r, &smart_account)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, LeashError::ExceedsPerTxCap.into());
 }
 
 #[test]
 fn denies_budget_exceeded() {
     let e = Env::default();
     let (client, smart_account, token, merchant, r) = setup(&e, 10_000_000, 10, false);
-    let signers: Vec<Signer> = Vec::new(&e);
+    let signers = authed_signers(&e, &smart_account);
     let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 10_000_000i128);
     client.enforce(&ctx, &signers, &r, &smart_account);
     e.ledger().with_mut(|l| {
         l.sequence_number = 110;
         l.timestamp = 1_060;
     });
-    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
-    assert!(res.is_err());
+    let err = client
+        .try_enforce(&ctx, &signers, &r, &smart_account)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, LeashError::BudgetExceeded.into());
 }
 
 #[test]
 fn denies_velocity_exceeded() {
     let e = Env::default();
     let (client, smart_account, token, merchant, r) = setup(&e, 100_000_000, 1, false);
-    let signers: Vec<Signer> = Vec::new(&e);
+    let signers = authed_signers(&e, &smart_account);
     let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
     client.enforce(&ctx, &signers, &r, &smart_account);
     e.ledger().with_mut(|l| {
         l.sequence_number = 110;
         l.timestamp = 1_060;
     });
-    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
-    assert!(res.is_err());
+    let err = client
+        .try_enforce(&ctx, &signers, &r, &smart_account)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, LeashError::VelocityExceeded.into());
 }
 
 #[test]
@@ -303,14 +324,12 @@ fn denies_stale_oracle() {
     let (client, smart_account, token, merchant, r) =
         setup_with_oracle(&e, 100_000_000, 10, false, oracle);
     let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
-    let signers: Vec<Signer> = Vec::new(&e);
-    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
-    assert_eq!(
-        res,
-        Err(Ok(Error::from_contract_error(
-            LeashError::OracleStale as u32
-        )))
-    );
+    let signers = authed_signers(&e, &smart_account);
+    let err = client
+        .try_enforce(&ctx, &signers, &r, &smart_account)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, LeashError::OracleStale.into());
 }
 
 #[test]
@@ -333,14 +352,12 @@ fn denies_divergent_oracle() {
     client.uninstall(&r, &smart_account);
     client.install(&params, &r, &smart_account);
     let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
-    let signers: Vec<Signer> = Vec::new(&e);
-    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
-    assert_eq!(
-        res,
-        Err(Ok(Error::from_contract_error(
-            LeashError::OracleDivergent as u32
-        )))
-    );
+    let signers = authed_signers(&e, &smart_account);
+    let err = client
+        .try_enforce(&ctx, &signers, &r, &smart_account)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, LeashError::OracleDivergent.into());
 }
 
 #[test]
@@ -352,14 +369,102 @@ fn denies_unavailable_oracle() {
     client.uninstall(&r, &smart_account);
     client.install(&params, &r, &smart_account);
     let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
+    let signers = authed_signers(&e, &smart_account);
+    let err = client
+        .try_enforce(&ctx, &signers, &r, &smart_account)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, LeashError::OracleUnavailable.into());
+}
+
+#[test]
+fn denies_wrong_transfer_sender() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup(&e, 20_000_000, 10, false);
+    let other = Address::generate(&e);
+    let ctx = transfer_ctx(&e, &token, &other, &merchant, 1_000_000i128);
+    let signers = authed_signers(&e, &smart_account);
+    let err = client
+        .try_enforce(&ctx, &signers, &r, &smart_account)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, LeashError::UnsupportedContext.into());
+}
+
+#[test]
+fn denies_self_transfer() {
+    let e = Env::default();
+    let (client, smart_account, token, _merchant, r) = setup(&e, 20_000_000, 10, false);
+    let ctx = transfer_ctx(&e, &token, &smart_account, &smart_account, 1_000_000i128);
+    let signers = authed_signers(&e, &smart_account);
+    let err = client
+        .try_enforce(&ctx, &signers, &r, &smart_account)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, LeashError::UnsupportedContext.into());
+}
+
+#[test]
+fn denies_empty_authenticated_signers() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup(&e, 20_000_000, 10, false);
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
     let signers: Vec<Signer> = Vec::new(&e);
-    let res = client.try_enforce(&ctx, &signers, &r, &smart_account);
-    assert_eq!(
-        res,
-        Err(Ok(Error::from_contract_error(
-            LeashError::OracleUnavailable as u32
-        )))
-    );
+    let err = client
+        .try_enforce(&ctx, &signers, &r, &smart_account)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, LeashError::UnauthorizedSigner.into());
+}
+
+#[test]
+fn denies_unknown_asset() {
+    let e = Env::default();
+    let (client, smart_account, _token, merchant, r) = setup(&e, 20_000_000, 10, false);
+    let unknown = Address::generate(&e);
+    let ctx = transfer_ctx(&e, &unknown, &smart_account, &merchant, 1_000_000i128);
+    let signers = authed_signers(&e, &smart_account);
+    let err = client
+        .try_enforce(&ctx, &signers, &r, &smart_account)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, LeashError::AssetNotAllowed.into());
+}
+
+#[test]
+fn denies_not_installed() {
+    let e = Env::default();
+    e.mock_all_auths();
+    let policy_id = e.register(LeashPolicy, ());
+    let client = LeashPolicyClient::new(&e, &policy_id);
+    let smart_account = Address::generate(&e);
+    let token = Address::generate(&e);
+    let merchant = Address::generate(&e);
+    let r = rule(&e);
+    let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 1_000_000i128);
+    let signers = authed_signers(&e, &smart_account);
+    let err = client
+        .try_enforce(&ctx, &signers, &r, &smart_account)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, LeashError::NotInstalled.into());
+}
+
+#[test]
+fn denies_unsupported_context_function() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup(&e, 20_000_000, 10, false);
+    let ctx = soroban_sdk::auth::Context::Contract(soroban_sdk::auth::ContractContext {
+        contract: token.clone(),
+        fn_name: Symbol::new(&e, "approve"),
+        args: (smart_account.clone(), merchant.clone(), 1_000_000i128).into_val(&e),
+    });
+    let signers = authed_signers(&e, &smart_account);
+    let err = client
+        .try_enforce(&ctx, &signers, &r, &smart_account)
+        .unwrap_err()
+        .unwrap();
+    assert_eq!(err, LeashError::UnsupportedContext.into());
 }
 
 fn setup_pegged(
@@ -430,7 +535,7 @@ fn allows_usd_pegged_without_oracle() {
     let e = Env::default();
     let (client, smart_account, token, merchant, r) = setup_pegged(&e);
     let ctx = transfer_ctx(&e, &token, &smart_account, &merchant, 5_000_000i128);
-    let signers: Vec<Signer> = Vec::new(&e);
+    let signers = authed_signers(&e, &smart_account);
     client.enforce(&ctx, &signers, &r, &smart_account);
     assert_eq!(
         client.get_state(&smart_account, &r.id).daily_spent_usd,
@@ -442,7 +547,7 @@ fn allows_usd_pegged_without_oracle() {
 fn denies_price_jump_on_amount_spike() {
     let e = Env::default();
     let (client, smart_account, token, merchant, r) = setup_pegged(&e);
-    let signers: Vec<Signer> = Vec::new(&e);
+    let signers = authed_signers(&e, &smart_account);
     let small = transfer_ctx(&e, &token, &smart_account, &merchant, 5_000_000i128);
     client.enforce(&small, &signers, &r, &smart_account);
     let spike = transfer_ctx(&e, &token, &smart_account, &merchant, 50_000_000i128);

@@ -1,6 +1,6 @@
 # Threat Model (MVP)
 
-Status: pre-release draft for testnet/beta. Last reviewed: 2026-12-25.
+Status: pre-release draft for testnet/beta. Last reviewed: 2026-12-26.
 
 ## Assets
 
@@ -27,7 +27,7 @@ Status: pre-release draft for testnet/beta. Last reviewed: 2026-12-25.
 | Secret leakage | `.env.example` names only; scripts use local Stellar identities; no key printing | Operator can still leak keys outside repo controls. |
 | Malicious/compromised dependency | Pinned toolchain/SDK versions; CI; dependency audit command documented; `pnpm.overrides` pins axios | Transitive deps can still change; keep audit in CI/review. |
 | RPC tampering / stale reads | On-chain enforcement is authoritative; CLI/Radar treat RPC as untrusted input | Off-chain views can be incomplete due to RPC retention/outages. |
-| Denial/event blind spots | Contract emits policy events; Radar scans events and labels denial records by source | Denied txs revert with no contract event; failed-tx ingest is manual (`denials.json`). |
+| Denial/event blind spots | Contract emits policy events; Radar scans events and labels denial records by source | Denied txs revert with no contract event; failed-tx ingest is manual (`denials.json`); no RPC failed-tx auto-ingest yet. |
 
 ## Operational controls
 

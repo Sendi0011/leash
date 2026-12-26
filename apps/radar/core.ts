@@ -20,7 +20,7 @@ export type RadarState = {
   updatedAt: string;
 };
 
-export type DenialSource = "simulation" | "failed_tx" | "preflight";
+export type DenialSource = "simulation" | "failed_tx" | "preflight" | "rpc_scan_unavailable";
 
 export type DenialEntry = {
   source: DenialSource;
@@ -77,7 +77,7 @@ export function dedupeRows(rows: EventRow[]): EventRow[] {
 }
 
 function isDenialSource(value: unknown): value is DenialSource {
-  return value === "simulation" || value === "failed_tx" || value === "preflight";
+  return value === "simulation" || value === "failed_tx" || value === "preflight" || value === "rpc_scan_unavailable";
 }
 
 export function normalizeDenials(raw: unknown): DenialEntry[] {

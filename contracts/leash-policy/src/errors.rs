@@ -19,4 +19,5 @@ pub enum LeashError {
     OracleUnavailable = 13,
     InvalidConfig = 14,
     Overflow = 15,
+    UnauthorizedSigner = 16,
 }

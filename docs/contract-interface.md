@@ -23,9 +23,9 @@ Read-only:
 
 ## Error codes (stable)
 
-`NotInstalled`, `Paused`, `UnsupportedContext`, `AssetNotAllowed`, `MerchantNotAllowed`, `VelocityExceeded`, `ExceedsPerTxCap`, `PriceJump`, `BudgetExceeded`, `OracleStale`, `OracleDivergent`, `OracleUnavailable`, `InvalidConfig`, `Overflow`.
+`NotInstalled`, `AlreadyInstalled`, `Paused`, `UnsupportedContext`, `AssetNotAllowed`, `MerchantNotAllowed`, `VelocityExceeded`, `ExceedsPerTxCap`, `PriceJump`, `BudgetExceeded`, `OracleStale`, `OracleDivergent`, `OracleUnavailable`, `InvalidConfig`, `Overflow`, `UnauthorizedSigner`.
 
-Numeric mapping is assigned in contract code and becomes public ABI once released.
+Numeric mapping is assigned in contract code (`contracts/leash-policy/src/errors.rs`) and is public ABI once released.
 
 ## Events (versioned)
 
@@ -35,8 +35,18 @@ Numeric mapping is assigned in contract code and becomes public ABI once release
 
 No success event is emitted on denied/reverted payment (ADR-0005).
 
+## Enforcement
+
+- `enforce` requires smart-account auth (`smart_account.require_auth()`).
+- `enforce` rejects an empty `authenticated_signers` list with `UnauthorizedSigner`.
+- `enforce` accepts only `Context::Contract` calls to `transfer(from,to,amount)` where `from == smart_account` and `to != smart_account`.
+
 ## Evaluation order
 
-As ARCHITECTURE.md 4.4: installed/not paused -> supported transfer context -> asset configured -> merchant allowlisted -> velocity -> USD conversion -> per-tx cap -> price-jump -> budget -> commit state + emit event. Fail closed on missing/expired/stale/ambiguous data.
+As ARCHITECTURE.md 4.4: installed/not paused -> signer present -> supported transfer context -> asset configured -> merchant allowlisted -> velocity -> USD conversion -> per-tx cap -> price-jump -> budget -> commit state + emit event. Fail closed on missing/expired/stale/ambiguous data.
 
-`is_stable_usd = true` marks a `UsdPegged` asset: 1:1 USD conversion, no oracle or depeg check (`stable_depeg_bps` is reserved for a future depeg check). `is_stable_usd = false` marks an `OracleQuoted` asset and requires fresh, convergent SEP-40 `lastprice` data. The MVP price-jump guard compares the payment's USD amount against `price_jump_bps` above the previous accepted amount; a per-merchant ceiling and bounded history remain future work.
+`is_stable_usd = true` marks a `UsdPegged` asset: 1:1 USD conversion, no oracle or depeg check (`stable_depeg_bps` is reserved for a future depeg check). `is_stable_usd = false` marks an `OracleQuoted` asset and requires fresh, convergent SEP-40 `lastprice` data.
+
+`new_merchant_daily_cap_usd` is the configured per-transaction USD cap applied when `MerchantConfig.is_new` is true (legacy field name kept for ABI compatibility).
+
+The MVP price-jump guard is a global baseline check (per policy state, not per merchant): after the first accepted payment, a payment is denied when `usd_value > baseline_usd_value * (10000 + price_jump_bps) / 10000`; the baseline is then set to the accepted payment's USD amount. It is not a per-merchant ceiling and not a bounded moving window; both remain future work.

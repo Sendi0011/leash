@@ -298,14 +298,22 @@ export function installPolicy(
 
 export function enforcePayment(
   client: Client & LeashPolicyContract,
-  args: { smartAccount: string; rule: ContextRule; context: LeashContext },
+  args: {
+    smartAccount: string;
+    rule: ContextRule;
+    context: LeashContext;
+    authenticatedSigners?: Signer[];
+  },
   options?: MethodOptions,
 ): Promise<AssembledTransaction<null>> {
   assertAddress(args.smartAccount, "account");
+  const authenticatedSigners = args.authenticatedSigners ?? [
+    { tag: "Delegated", values: [args.smartAccount] },
+  ];
   return client.enforce(
     {
       context: args.context,
-      authenticated_signers: [],
+      authenticated_signers: authenticatedSigners,
       context_rule: args.rule,
       smart_account: args.smartAccount,
     },

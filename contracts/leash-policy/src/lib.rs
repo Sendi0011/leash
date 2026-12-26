@@ -69,11 +69,14 @@ impl LeashPolicy {
     pub fn enforce(
         e: Env,
         context: Context,
-        _authenticated_signers: Vec<Signer>,
+        authenticated_signers: Vec<Signer>,
         context_rule: ContextRule,
         smart_account: Address,
     ) {
         smart_account.require_auth();
+        if authenticated_signers.is_empty() {
+            panic_with_error!(&e, LeashError::UnauthorizedSigner);
+        }
         let mut rec = get_record(&e, &smart_account, &context_rule.id);
         let params = rec.params.clone();
 
@@ -81,7 +84,7 @@ impl LeashPolicy {
             panic_with_error!(&e, LeashError::Paused);
         }
 
-        let payment = decode_transfer(&e, &context);
+        let payment = decode_transfer(&e, &context, &smart_account);
         let asset = params
             .assets
             .get(payment.token.clone())
@@ -284,7 +287,7 @@ struct Payment {
     amount: i128,
 }
 
-fn decode_transfer(e: &Env, context: &Context) -> Payment {
+fn decode_transfer(e: &Env, context: &Context, smart_account: &Address) -> Payment {
     let cc: &ContractContext = match context {
         Context::Contract(c) => c,
         _ => panic_with_error!(e, LeashError::UnsupportedContext),
@@ -295,10 +298,16 @@ fn decode_transfer(e: &Env, context: &Context) -> Payment {
     if cc.args.len() != 3 {
         panic_with_error!(e, LeashError::UnsupportedContext);
     }
-    let _from = Address::try_from_val(e, &cc.args.get(0).unwrap())
+    let from = Address::try_from_val(e, &cc.args.get(0).unwrap())
         .unwrap_or_else(|_| panic_with_error!(e, LeashError::UnsupportedContext));
+    if from != *smart_account {
+        panic_with_error!(e, LeashError::UnsupportedContext);
+    }
     let to = Address::try_from_val(e, &cc.args.get(1).unwrap())
         .unwrap_or_else(|_| panic_with_error!(e, LeashError::UnsupportedContext));
+    if to == *smart_account {
+        panic_with_error!(e, LeashError::UnsupportedContext);
+    }
     let amount = i128::try_from_val(e, &cc.args.get(2).unwrap())
         .unwrap_or_else(|_| panic_with_error!(e, LeashError::UnsupportedContext));
     if amount <= 0 {
