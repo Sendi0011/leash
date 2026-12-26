@@ -8,7 +8,7 @@ set -euo pipefail
 #   STELLAR_SOURCE_ACCOUNT=<funded-identity> ./scripts/smoke-testnet.sh
 
 : "${STELLAR_SOURCE_ACCOUNT:?set STELLAR_SOURCE_ACCOUNT to a funded Stellar CLI identity name}"
-CONTRACT_ID="${LEASH_POLICY_CONTRACT_ID:-CDGM5PJMVKICPCO2SKDGSI5LN6WJPZWV6CHLT5E3PRLKZLSAE2QOQAT5}"
+CONTRACT_ID="${LEASH_POLICY_CONTRACT_ID:-CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC}"
 NETWORK="${STELLAR_NETWORK:-testnet}"
 RPC_URL="${STELLAR_RPC_URL:-https://soroban-testnet.stellar.org}"
 PASSPHRASE="${STELLAR_NETWORK_PASSPHRASE:-Test SDF Network ; September 2015}"
@@ -89,7 +89,7 @@ invoke --send yes -- set_paused --context_rule_id "$RULE_ID" --paused true --sma
 echo "== enforce while paused (expect Contract #3 Paused) =="
 if invoke --send no -- enforce \
   --smart_account "$SMART_ACCOUNT" \
-  --authenticated_signers '[]' \
+  --authenticated_signers "[{\"Delegated\":\"$SMART_ACCOUNT\"}]" \
   --context_rule-file-path "$RULE" \
   --context-file-path "$CONTEXT"; then
   echo "expected enforce to fail while paused" >&2

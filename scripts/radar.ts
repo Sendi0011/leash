@@ -20,7 +20,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const command = process.argv[2] ?? "scan";
 const contractId =
   process.env.LEASH_POLICY_CONTRACT_ID ??
-  "CDGM5PJMVKICPCO2SKDGSI5LN6WJPZWV6CHLT5E3PRLKZLSAE2QOQAT5";
+  "CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC";
 const rpcUrl = process.env.LEASH_RPC_URL ?? "https://soroban-testnet.stellar.org";
 const radarDir = resolve(repoRoot, process.env.LEASH_RADAR_DIR ?? "apps/radar");
 const statePath = resolve(radarDir, "state.json");

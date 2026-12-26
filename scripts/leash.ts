@@ -8,7 +8,7 @@ import {
 const command = process.argv[2] ?? "help";
 const contractId =
   process.env.LEASH_POLICY_CONTRACT_ID ??
-  "CDGM5PJMVKICPCO2SKDGSI5LN6WJPZWV6CHLT5E3PRLKZLSAE2QOQAT5";
+  "CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC";
 const rpcUrl = process.env.LEASH_RPC_URL ?? "https://soroban-testnet.stellar.org";
 const smartAccount =
   process.env.LEASH_SMART_ACCOUNT ??

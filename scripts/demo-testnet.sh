@@ -9,7 +9,7 @@ set -euo pipefail
 #   STELLAR_SOURCE_ACCOUNT=<funded-identity> ./scripts/demo-testnet.sh
 
 : "${STELLAR_SOURCE_ACCOUNT:?set STELLAR_SOURCE_ACCOUNT to a funded Stellar CLI identity name}"
-POLICY_ID="${LEASH_POLICY_CONTRACT_ID:-CDGM5PJMVKICPCO2SKDGSI5LN6WJPZWV6CHLT5E3PRLKZLSAE2QOQAT5}"
+POLICY_ID="${LEASH_POLICY_CONTRACT_ID:-CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC}"
 MOCK_A="${LEASH_MOCK_ORACLE_A:-CDS6M6OMT7POSSGKBL2KNOVK6FKMOHCAFTAMAYNRZKWRC4RF66DAAGGR}"
 MOCK_B="${LEASH_MOCK_ORACLE_B:-CAXRI5IITHL33WXW5CQRLOAOSJD5MKGWY2BAQXEMA6BHGZSV5KHVNJV4}"
 REFLECTOR="CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63"
@@ -30,25 +30,35 @@ now_ts() { date -u +%s; }
 TMPDIR_DEMO="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR_DEMO"' EXIT
 
+cli_invoke() {
+  local contract_id="$1"; shift
+  local attempt out
+  for attempt in 1 2 3 4 5; do
+    out="$("$CLI" contract invoke \
+      --contract-id "$contract_id" \
+      --source-account "$STELLAR_SOURCE_ACCOUNT" \
+      --network "$NETWORK" \
+      --rpc-url "$RPC_URL" \
+      --network-passphrase "$PASSPHRASE" \
+      "$@" 2>&1)" && { printf '%s\n' "$out"; return 0; }
+    if printf '%s\n' "$out" | grep -qE 'client error \((Connect|SendRequest)\)'; then
+      sleep "$attempt"
+      continue
+    fi
+    printf '%s\n' "$out"
+    return 0
+  done
+  printf '%s\n' "$out"
+  return 0
+}
+
 invoke() {
-  "$CLI" contract invoke \
-    --contract-id "$POLICY_ID" \
-    --source-account "$STELLAR_SOURCE_ACCOUNT" \
-    --network "$NETWORK" \
-    --rpc-url "$RPC_URL" \
-    --network-passphrase "$PASSPHRASE" \
-    "$@"
+  cli_invoke "$POLICY_ID" "$@"
 }
 
 mock_invoke() {
   local id="$1"; shift
-  "$CLI" contract invoke \
-    --contract-id "$id" \
-    --source-account "$STELLAR_SOURCE_ACCOUNT" \
-    --network "$NETWORK" \
-    --rpc-url "$RPC_URL" \
-    --network-passphrase "$PASSPHRASE" \
-    "$@"
+  cli_invoke "$id" "$@"
 }
 
 report() {
@@ -197,12 +207,13 @@ echo "--- Scenario 4/8: merchant not allowlisted (deny #6) ---"
 write_params "$TMPDIR_DEMO/p35.json" true 10000000 20000000 500 "[]" 7 "LUSD"
 install_policy 35 "$TMPDIR_DEMO/p35.json" "$TMPDIR_DEMO/rule-35.json"
 write_context "$TMPDIR_DEMO/ctx-bad.json" "$LUSD" 5000000
-python3 - <<'PY2'
-import json
-p='$TMPDIR_DEMO/ctx-bad.json'
-d=json.load(open(p))
-d['args'][1]={'address':'GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB'}
-open(p,'w').write(json.dumps(d))
+python3 - "$TMPDIR_DEMO/ctx-bad.json" <<'PY2'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p))
+# Valid address, intentionally not allowlisted by the policy.
+d['Contract']['args'][1] = {'address': 'GCKTYZ444O5X3X2AMFJC4QZ627GNJW3TKXVUH4WOC76XLZU3ITZXRH2N'}
+open(p, 'w').write(json.dumps(d))
 PY2
 expect_denied "merchant not allowlisted (expect #6)" 6 invoke --send no -- enforce \
   --smart_account "$SMART_ACCOUNT" \

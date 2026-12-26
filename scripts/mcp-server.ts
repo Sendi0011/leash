@@ -43,7 +43,7 @@ function text(value: unknown, isError = false): ToolResult {
 
 async function callTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
   if (name === "leash_status") {
-    const contractId = String(args.contractId ?? process.env.LEASH_POLICY_CONTRACT_ID ?? "CDGM5PJMVKICPCO2SKDGSI5LN6WJPZWV6CHLT5E3PRLKZLSAE2QOQAT5");
+    const contractId = String(args.contractId ?? process.env.LEASH_POLICY_CONTRACT_ID ?? "CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC");
     const rpcUrl = String(args.rpcUrl ?? process.env.LEASH_RPC_URL ?? "https://soroban-testnet.stellar.org");
     const smartAccount = String(args.smartAccount ?? process.env.LEASH_SMART_ACCOUNT ?? "");
     const contextRuleId = Number(args.contextRuleId ?? process.env.LEASH_CONTEXT_RULE_ID ?? 1);
