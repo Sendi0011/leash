@@ -1,0 +1,11 @@
+{
+  "allowed": {
+    "allowed": true,
+    "usdValue": "9004500"
+  },
+  "denied": {
+    "allowed": false,
+    "reason": "OracleDivergent",
+    "detail": "oracle divergence above threshold"
+  }
+}

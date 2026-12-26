@@ -1,0 +1,54 @@
+== install ==
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: 5e9518037f412c0807369041cb0798e344a8a1e490a8404cb71d4a87c79feeb3
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/5e9518037f412c0807369041cb0798e344a8a1e490a8404cb71d4a87c79feeb3
+📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyInstalled (policy_installed), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 1
+
+== get_config ==
+ℹ️  Simulation identified as read-only. Send by rerunning with `--send=yes`.
+{"assets":{},"daily_budget_usd":"20000000","daily_budget_window_ledgers":17280,"max_oracle_age_ledgers":100,"max_oracle_divergence_bps":100,"merchants":{},"new_merchant_daily_cap_usd":"1000000","oracle_sources":[],"paused":false,"per_tx_cap_usd":"10000000","price_jump_bps":500,"stable_depeg_bps":100,"velocity_max_txs":5,"velocity_window_ledgers":120}
+== get_state ==
+ℹ️  Simulation identified as read-only. Send by rerunning with `--send=yes`.
+{"baseline_amount":"0","baseline_usd_value":"0","daily_spent_usd":"0","daily_tx_count":0,"daily_window_ledgers":17280,"daily_window_start":0,"has_baseline":false,"initialized":false,"velocity_bucket_start":0,"velocity_count":0}
+== set_paused(true) ==
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: d8a314324f11b388afe509bcfd3fa05d09befc62a13d23cb7b4d374b36291ef5
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/d8a314324f11b388afe509bcfd3fa05d09befc62a13d23cb7b4d374b36291ef5
+📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: ConfigUpdated (config_updated), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 1, field: "paused"
+
+== enforce while paused (expect Contract #3 Paused) ==
+❌ error: transaction simulation failed: HostError: Error(Contract, #3)
+== set_paused(false) ==
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: 2b32435d2ee1ee512ab3e9e5607305ca339ca0aa2397cbd7b6ad439b875277a6
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/2b32435d2ee1ee512ab3e9e5607305ca339ca0aa2397cbd7b6ad439b875277a6
+📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: ConfigUpdated (config_updated), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 1, field: "paused"
+
+== set_limits ==
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: bb85cb7c6ccf9153c56f55eda3d32a934f9d93e11331627fb2d74c7a907a5cba
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/bb85cb7c6ccf9153c56f55eda3d32a934f9d93e11331627fb2d74c7a907a5cba
+📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: ConfigUpdated (config_updated), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 1, field: "limits"
+
+== get_config after set_limits ==
+ℹ️  Simulation identified as read-only. Send by rerunning with `--send=yes`.
+{"assets":{},"daily_budget_usd":"15000000","daily_budget_window_ledgers":17280,"max_oracle_age_ledgers":100,"max_oracle_divergence_bps":100,"merchants":{},"new_merchant_daily_cap_usd":"500000","oracle_sources":[],"paused":false,"per_tx_cap_usd":"5000000","price_jump_bps":500,"stable_depeg_bps":100,"velocity_max_txs":5,"velocity_window_ledgers":120}
+== uninstall ==
+ℹ️  Simulating transaction…
+ℹ️  Signing transaction: 64d9b350ea59e0a57f602bd8207c381e7d5bd0ccdec2d6f7d2ec4024a1e7c89c
+🌎 Sending transaction…
+✅ Transaction submitted successfully!
+🔗 https://stellar.expert/explorer/testnet/tx/64d9b350ea59e0a57f602bd8207c381e7d5bd0ccdec2d6f7d2ec4024a1e7c89c
+📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyUninstalled (policy_uninstalled), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 1
+
+== get_config after uninstall (expect Contract #1 NotInstalled) ==
+❌ error: transaction simulation failed: HostError: Error(Contract, #1)
+Smoke test passed.

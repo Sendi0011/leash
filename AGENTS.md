@@ -4,7 +4,7 @@ Guidance for anyone, human or automated, working in this repository. Read [READM
 
 ## Project
 
-Leash is an on-chain spending-policy layer for AI agents on Stellar. A Soroban policy contract attached to a smart account enforces limits on what an agent signer can pay.
+Leash is an on-chain spending-policy layer for AI agents on Stellar. A Soroban policy contract enforces limits on what an agent signer can pay; the target integration is a smart account that calls `enforce` during authorization.
 
 ## Pinned versions
 
@@ -26,14 +26,16 @@ cargo fmt --all -- --check && cargo clippy -p leash-core -p leash-policy -p leas
 cargo test -p leash-core -p leash-policy -p leash-mock-oracle
 stellar contract build
 
-# TypeScript (Node 22+)
-pnpm install
-npm run test:sdk
+# TypeScript (Node 22.12+)
+pnpm install --frozen-lockfile
+pnpm test:sdk
+pnpm demo
 
 # Demo (testnet)
 stellar keys generate leash --fund --network testnet
+STELLAR_SOURCE_ACCOUNT=leash ./scripts/smoke-testnet.sh
 STELLAR_SOURCE_ACCOUNT=leash ./scripts/demo-testnet.sh
-LEASH_SECRET_KEY="$(stellar keys secret leash -q)" npm run demo:client
+LEASH_SECRET_KEY="$(stellar keys secret leash -q)" pnpm demo:client
 ```
 
 ## Tooling
@@ -60,4 +62,22 @@ LEASH_SECRET_KEY="$(stellar keys secret leash -q)" npm run demo:client
 
 ## How to run (for reviewers)
 
-Updated at each release. Target: clone, install, copy `.env.example`, run `pnpm demo`. See the README quickstart.
+Verified on testnet with Rust 1.95.0, Stellar CLI 30.0.1, Node 22.23.2, and pnpm 9.15.9:
+
+```bash
+corepack enable
+cp .env.example .env
+pnpm install --frozen-lockfile
+
+stellar keys generate leash --fund --network testnet
+
+pnpm demo
+pnpm test:sdk
+cargo test -p leash-core -p leash-policy -p leash-mock-oracle
+STELLAR_SOURCE_ACCOUNT=leash ./scripts/deploy-testnet.sh
+STELLAR_SOURCE_ACCOUNT=leash ./scripts/smoke-testnet.sh
+STELLAR_SOURCE_ACCOUNT=leash ./scripts/demo-testnet.sh
+LEASH_SECRET_KEY="$(stellar keys secret leash -q)" pnpm demo:client
+```
+
+Expected output: `pnpm demo` prints `allowed: true` (`usdValue: "9004500"`) and `reason: "OracleDivergent"`; `smoke-testnet.sh` prints `Smoke test passed.`; `demo-testnet.sh` prints 8 scenarios and `Demo complete.`; `demo:client` prints install tx, enforce tx, `configured assets: 1`, and uninstall tx. Full logs: [docs/evidence/](docs/evidence/).

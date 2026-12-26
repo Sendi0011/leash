@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "npm run test:sdk && cargo test -p leash-core && cargo test -p leash-policy",
+    "test": "pnpm run test:sdk && cargo test -p leash-core && cargo test -p leash-policy",
     "test:sdk": "node --experimental-strip-types --test packages/leash-sdk/src/*.test.ts apps/radar/core.test.ts",
     "demo": "node --experimental-strip-types scripts/demo.ts",
     "demo:testnet": "./scripts/demo-testnet.sh",

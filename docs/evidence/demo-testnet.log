@@ -1,0 +1,72 @@
+Policy: CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC  Smart account: GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL
+mock A fresh               
+  tx: ed6e2ab635cec9a8c5bafbe39f10044538c760848a99e0bf81dadd8bbb34c9b7
+mock B divergent           
+  tx: ab829ee104ddbd10f10032ef6a059852d4b28d6db229f07a6b029087b2a89fd5
+mock A available           
+  tx: b49c5959937924c02de9febed959b0f395b425d2d84921fce0a17be863ab4f56
+--- Scenario 1/8: allow (UsdPegged, no oracle) ---
+install rule 10            📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyInstalled (policy_installed), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 10
+  tx: 60af1e4fdf20930a868206a1e3fa52d54f60daeb30005571928939003b57c519
+allow 0.50 USD             📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PaymentEnforced (payment_enforced), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 10, token: "CAEOGPQJ4N6MA2WCMVHCGZFFKV2EOTL3AFLIP6JIYEBUTDQNRTM3OZWH", merchant: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", amount: "5000000", usd_value: "5000000", budget_remaining: "195000000"
+  tx: 6cb3dd4fe3792ccac4ddf136d062a4d9f442aa5dc1cdef2bb80b50a696c01120
+uninstall rule 10          📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyUninstalled (policy_uninstalled), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 10
+  tx: 5871a5ef24de449b964c671abc67f00a8d6d112d088cf26899ca4ce83bc4c6ca
+--- Scenario 2/8: over-budget (UsdPegged, no oracle) ---
+install rule 20            📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyInstalled (policy_installed), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 20
+  tx: a34dc455d5fb6f2fa8fd0da320dfb8ed2d3d5412c4f1b2242b6a4e7eb97fc68a
+budget spend 0.60 USD      📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PaymentEnforced (payment_enforced), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 20, token: "CAEOGPQJ4N6MA2WCMVHCGZFFKV2EOTL3AFLIP6JIYEBUTDQNRTM3OZWH", merchant: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", amount: "6000000", usd_value: "6000000", budget_remaining: "4000000"
+  tx: e4d1f606d6c80a1826bad2b06a0168a2ef46254a35ae745ea88be210f73491a4
+over-budget (expect #10)   ❌ error: transaction simulation failed: HostError: Error(Contract, #10)
+uninstall rule 20          📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyUninstalled (policy_uninstalled), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 20
+  tx: 89727c5d0733d22960fdcddd877579c86b045248e8cef9d239fadb419bfe1161
+--- Scenario 3/8: price-jump (UsdPegged, no oracle) ---
+install rule 30            📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyInstalled (policy_installed), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 30
+  tx: 27a157f8dc577f926f6ad330fb03ce2f181ef86d736540f785fb278eb4b55ed2
+baseline 0.50 USD          📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PaymentEnforced (payment_enforced), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 30, token: "CAEOGPQJ4N6MA2WCMVHCGZFFKV2EOTL3AFLIP6JIYEBUTDQNRTM3OZWH", merchant: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", amount: "5000000", usd_value: "5000000", budget_remaining: "495000000"
+  tx: dfad6a06a246e34b59ca5141cc562d6abd0d17fb536cb3176d2319ead4268585
+price-jump (expect #9)     ❌ error: transaction simulation failed: HostError: Error(Contract, #9)
+uninstall rule 30          📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyUninstalled (policy_uninstalled), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 30
+  tx: 683a0bcbac9295ca371eddc17eb0b8a5fc6e54cf0be03e45d282da65c7a97ee8
+--- Scenario 4/8: merchant not allowlisted (deny #6) ---
+install rule 35            📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyInstalled (policy_installed), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 35
+  tx: a74e28cdae426e21b53165074a6e10eba62b512e6cdfdba83711ed3511dc7bf7
+merchant not allowlisted (expect #6) ❌ error: transaction simulation failed: HostError: Error(Contract, #6)
+uninstall rule 35          📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyUninstalled (policy_uninstalled), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 35
+  tx: 84d3d0f1acbd0ae1f91416b6b773370b54633f74797f101e754921f6d0fa78f4
+--- Scenario 5/8: oracle stale (named mock) ---
+mock A stale               
+  tx: 62a00a0acf761cdd3f11acd7d4ab40751fd0465362ebfc083d8e113996a2b11e
+install rule 40            📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyInstalled (policy_installed), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 40
+  tx: 0656248c3033ee885e10703f6a610b88b199203af3e6978545fdd363fb1efbbe
+oracle stale (expect #11)  ❌ error: transaction simulation failed: HostError: Error(Contract, #11)
+uninstall rule 40          📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyUninstalled (policy_uninstalled), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 40
+  tx: 4242d0624d961306d24494d636dd15b9477994f26762f6dc739cc9d54758d78c
+--- Scenario 6/8: oracle divergent (named mocks) ---
+mock A fresh               
+  tx: 52cdc8ed19cdfa8ea7033d407f86f1310d5b5a98939897e3d2d090df3d84cedc
+mock B divergent           
+  tx: e8f723d7c3742678d950b2bcad6ce0c732ee694e70a8b5eabe923717ae097672
+install rule 50            📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyInstalled (policy_installed), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 50
+  tx: 96ed67cd895293fffd12f8cd95fd26760dd8456f3683c96d5c3a72844dc368ce
+oracle divergent (expect #12) ❌ error: transaction simulation failed: HostError: Error(Contract, #12)
+uninstall rule 50          📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyUninstalled (policy_uninstalled), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 50
+  tx: 2aa0fe730986976b3330e2f90434c34671cc475e69fba4c3774119147ce1af25
+--- Scenario 7/8: oracle unavailable (named mock) ---
+mock A unavailable         
+  tx: e6b5846cd9cfcdead8df823a950dd30d30fc1377f33e0db7898aa154bd5ef59e
+install rule 60            📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyInstalled (policy_installed), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 60
+  tx: 2b30acdfb70ffd74d2b98a8abd83bb15d8b758621b746ffadca85ffd4b28f852
+oracle unavailable (expect #13) ❌ error: transaction simulation failed: HostError: Error(Contract, #13)
+uninstall rule 60          📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyUninstalled (policy_uninstalled), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 60
+  tx: ca8b71049314988524425072a0abb2209a77457c72cc306eb86f5788988cf4ee
+mock A available           
+  tx: 0e1fb79c097191059a4058b69710000b00fa0570f94f27c6c79f0cd952b21adc
+--- Scenario 8/8: live Reflector XLM/USD feed (OracleQuoted) ---
+install rule 70            📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyInstalled (policy_installed), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 70
+  tx: e778e0486886cd25d9f1a5b7a2cd7218a6eeb8cf841c967c887a6d2fe0d25bc5
+allow 1 XLM at live price  📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PaymentEnforced (payment_enforced), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 70, token: "CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC", merchant: "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF", amount: "10000000", usd_value: "1153814", budget_remaining: "198846186"
+  tx: 129b3cad68bcdfc46ce045dd7be976ecaddbdef899ffaa699d90894d313efaff
+uninstall rule 70          📅 CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC - Success - Event: PolicyUninstalled (policy_uninstalled), smart_account: "GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL", context_rule_id: 70
+  tx: 1dbb8c5b3f9dc6ffb7e6cb465bdf7c87d345b9d96dbdd9d7b3c58f68203e74e1
+Demo complete.
