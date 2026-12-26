@@ -25,7 +25,7 @@ Status: pre-release draft for testnet/beta. Last reviewed: 2026-12-25.
 | Unauthorized admin/config change | No policy admin/upgrade key; smart account is authority | Smart-account integration not fully end-to-end on testnet demo path. |
 | Replay/state corruption | Contract state keyed by smart account + context rule; checked arithmetic | No formal audit; fuzz/property coverage is limited. |
 | Secret leakage | `.env.example` names only; scripts use local Stellar identities; no key printing | Operator can still leak keys outside repo controls. |
-| Malicious/compromised dependency | Pinned toolchain/SDK versions; CI; dependency audit command documented | `pnpm audit --prod` reports transitive axios advisories via `@stellar/stellar-sdk@17.4.0`. |
+| Malicious/compromised dependency | Pinned toolchain/SDK versions; CI; dependency audit command documented; `pnpm.overrides` pins axios | Transitive deps can still change; keep audit in CI/review. |
 | RPC tampering / stale reads | On-chain enforcement is authoritative; CLI/Radar treat RPC as untrusted input | Off-chain views can be incomplete due to RPC retention/outages. |
 | Denial/event blind spots | Contract emits policy events; Radar scans events and labels denial records by source | Denied txs revert with no contract event; failed-tx ingest is manual (`denials.json`). |
 
@@ -38,7 +38,7 @@ Status: pre-release draft for testnet/beta. Last reviewed: 2026-12-25.
 
 ## Open items
 
-- Add cargo-fuzz/property targets for policy arithmetic/state transitions.
+- Expand cargo-fuzz/property targets to full policy/state transitions (core math target added).
 - Auto-ingest failed transactions into Radar denial records.
-- Resolve/mitigate SDK transitive `axios` advisories.
+- Keep dependency audit green (axios override currently applied).
 - Complete external review/audit before non-beta mainnet.

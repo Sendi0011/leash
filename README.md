@@ -157,7 +157,7 @@ Use any funded testnet identity name in place of `leash`. `deploy-testnet.sh` pr
 - The policy has no admin key and no upgrade authority. The only party who can change a policy is the owning smart account.
 - The threat model and remaining open risks are in [docs/threat-model.md](docs/threat-model.md) and [ARCHITECTURE.md](ARCHITECTURE.md#threat-model).
 - To report a vulnerability, see [SECURITY.md](SECURITY.md).
-- Dependency audit (2026-12-25): `pnpm audit --prod` reports 2 transitive axios advisories via `@stellar/stellar-sdk@17.4.0` (no direct dependency). Tracked; no secret exposure.
+- Dependency audit: `pnpm audit --prod` is run in CI (non-blocking) and passes locally after pinning transitive `axios` via `pnpm.overrides`.
 
 ## Mainnet
 
