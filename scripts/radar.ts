@@ -5,10 +5,12 @@ import { rpc } from "@stellar/stellar-sdk";
 import {
   buildReport,
   decodeData,
+  decodeInvokeHostFunctionError,
   decodeTopic,
   dedupeRows,
   normalizeDenials,
   readJsonFile,
+  txTouchesContract,
   writeJsonAtomic,
   type DenialEntry,
   type EventRow,
@@ -100,13 +102,44 @@ export async function scanOnce(options?: {
   }
 
   const unique = dedupeRows(rows);
-  const denials: DenialEntry[] = normalizeDenials(readJsonFile<unknown>(denialsPath));
+  const existingDenials = normalizeDenials(readJsonFile<unknown>(denialsPath));
+  const scannedDenials: DenialEntry[] = [];
   let latestLedger: number | null = null;
   try {
     latestLedger = (await server0.getLatestLedger()).sequence;
   } catch (err) {
     warnings.push(`getLatestLedger failed: ${errorMessage(err)}`);
   }
+
+  // getTransactions pages forward only, so start from a recent bounded window.
+  try {
+    const seenTx = new Set(existingDenials.map((d) => d.txHash).filter(Boolean));
+    const txStartLedger = latestLedger === null ? startLedger : Math.max(startLedger, latestLedger - 50);
+    let txCursor: string | undefined;
+    for (let page = 0; page < 20; page++) {
+      const txRes = await server0.getTransactions({
+        ...(txCursor ? { pagination: { cursor: txCursor, limit: 200 } } : { startLedger: txStartLedger, pagination: { limit: 200 } }),
+      });
+      for (const tx of txRes.transactions) {
+        if (seenTx.has(tx.txHash)) continue;
+        if (tx.status !== "FAILED") continue;
+        if (!txTouchesContract(tx, contractId0)) continue;
+        const decoded = decodeInvokeHostFunctionError(tx.resultXdr.toXdr("base64"));
+        if (decoded) {
+          scannedDenials.push({ ...decoded, txHash: tx.txHash });
+          seenTx.add(tx.txHash);
+        }
+      }
+      if (!txRes.cursor || txRes.cursor === txCursor || txRes.transactions.length === 0) break;
+      txCursor = txRes.cursor;
+      if (latestLedger !== null && txRes.transactions[txRes.transactions.length - 1]!.ledger >= latestLedger) break;
+    }
+  } catch (err) {
+    warnings.push(`getTransactions failed-tx scan unavailable: ${errorMessage(err)}`);
+  }
+
+  const denials = normalizeDenials([...existingDenials, ...scannedDenials]);
+  if (scannedDenials.length > 0) writeJsonAtomic(denialsPath, denials);
   const generatedAt = new Date().toISOString();
   const report = buildReport({
     contractId: contractId0,

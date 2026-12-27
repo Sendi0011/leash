@@ -3,13 +3,15 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { nativeToScVal } from "@stellar/stellar-sdk";
+import { nativeToScVal, StrKey, xdr, type rpc } from "@stellar/stellar-sdk";
 import {
   buildReport,
+  decodeInvokeHostFunctionError,
   decodeTopic,
   dedupeRows,
   normalizeDenials,
   readJsonFile,
+  txTouchesContract,
   writeJsonAtomic,
   type EventRow,
   type RadarState,
@@ -42,6 +44,75 @@ test("decodes a symbol topic and falls back for non-string topics", () => {
 
 test("deduplicates rows by paging token", () => {
   assert.equal(dedupeRows([...rows, rows[0]!]).length, 2);
+});
+
+test("decodes failed invoke_host_function txs from result XDR", () => {
+  const failed = new xdr.TransactionResult({
+    feeCharged: 100n,
+    result: xdr.TransactionResultResult.txFailed([
+      xdr.OperationResult.opInner(
+        xdr.OperationResultTr.invokeHostFunction(xdr.InvokeHostFunctionResult.invokeHostFunctionTrapped()),
+      ),
+    ]),
+    ext: xdr.TransactionResultExt.v0(),
+  }).toXdr("base64");
+  assert.deepEqual(decodeInvokeHostFunctionError(failed), {
+    source: "failed_tx",
+    reason: "InvokeHostFunctionFailed",
+    code: null,
+  });
+  const succeeded = new xdr.TransactionResult({
+    feeCharged: 100n,
+    result: xdr.TransactionResultResult.txSuccess([
+      xdr.OperationResult.opInner(
+        xdr.OperationResultTr.invokeHostFunction(xdr.InvokeHostFunctionResult.invokeHostFunctionSuccess(new Uint8Array(32))),
+      ),
+    ]),
+    ext: xdr.TransactionResultExt.v0(),
+  }).toXdr("base64");
+  assert.equal(decodeInvokeHostFunctionError(succeeded), null);
+  assert.equal(decodeInvokeHostFunctionError("not-xdr"), null);
+});
+
+test("detects failed transactions touching the policy contract", () => {
+  const target = "CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC";
+  const other = "CAJJ7PQL2KSSL74PL4YMJIVSAGFH4B75K4IB6CUDUK3HBOYHAXWQYDK6";
+  const metaFor = (contractId: string) => xdr.TransactionMeta.fromXdrObject({
+    v: 4,
+    v4: {
+      ext: { v: 0 },
+      txChangesBefore: [],
+      operations: [{
+        ext: { v: 0 },
+        changes: [{
+          type: 1,
+          updated: {
+            lastModifiedLedgerSeq: 1,
+            ext: { v: 0 },
+            data: {
+              type: 6,
+              contractData: {
+                ext: { v: 0 },
+                contract: { type: 1, contractId: StrKey.decodeContract(contractId) },
+                key: xdr.ScVal.scvSymbol("k").toXdrObject(),
+                val: xdr.ScVal.scvU32(1).toXdrObject(),
+                durability: 0,
+              },
+            },
+          },
+        }],
+        events: [],
+      }],
+      txChangesAfter: [],
+      sorobanMeta: null,
+      events: [],
+      diagnosticEvents: [],
+    },
+  });
+  const txFor = (contractId: string) => ({ resultMetaXdr: metaFor(contractId) }) as unknown as rpc.Api.TransactionInfo;
+  assert.equal(txTouchesContract(txFor(target), target), true);
+  assert.equal(txTouchesContract(txFor(other), target), false);
+  assert.equal(txTouchesContract({} as rpc.Api.TransactionInfo, target), false);
 });
 
 test("builds a deterministic report with denials labeled by source and reason", () => {

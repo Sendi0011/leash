@@ -33,11 +33,18 @@ export type DecodedContractError = {
   message: string;
 };
 
+export function errorFromCode(code: number): DecodedContractError | null {
+  const name = CONTRACT_ERROR_NAMES[code];
+  if (!name) return null;
+  return { code, name, message: `Error(Contract, #${code})` };
+}
+
 export function decodeContractError(message: string | undefined): DecodedContractError | null {
   if (!message) return null;
   const match = /Error\(Contract,\s*#(\d+)\)/.exec(message);
   if (!match || !match[1]) return null;
   const code = Number(match[1]);
-  const name = CONTRACT_ERROR_NAMES[code] ?? "UnknownContractError";
-  return { code, name, message };
+  const named = errorFromCode(code);
+  if (named) return { ...named, message };
+  return { code, name: "UnknownContractError", message };
 }
