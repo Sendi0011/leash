@@ -11,7 +11,8 @@ ARCHITECTURE described a per-merchant ceiling and bounded price history. The imp
 
 - Keep the MVP guard as a global baseline ratchet (`state.baseline_usd_value`) to avoid ABI/storage expansion before testnet redeploy.
 - Deny when `usd_value > baseline_usd_value * (10000 + price_jump_bps) / 10000` after a baseline exists.
-- Set baseline to the accepted payment's USD value on each accepted payment.
+- Set baseline to the accepted payment's USD value on each accepted payment (the baseline ratchets up by up to `price_jump_bps` per accepted payment).
+- Enforce order is velocity, per-tx cap, then price-jump, then budget. A denied price-jump does not advance the baseline; an accepted payment does.
 - Do not claim per-merchant ceiling or bounded history.
 
 ## Consequences

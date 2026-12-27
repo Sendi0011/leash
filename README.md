@@ -188,7 +188,7 @@ Mainnet use follows explicit gates: full test and fuzz suite, a documented threa
 - ABI risk: Leash uses a standalone OZ-shaped `Policy` interface (ADR-0001) because `stellar-accounts 0.8.0` pins `soroban-sdk 28` while this repo pins `30.0.0`. XDR compatibility with a deployed OZ smart account is not yet verified on-chain.
 - Current deployment `CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC` includes the signer and source-binding checks (`UnauthorizedSigner` for empty `authenticated_signers`, `UnsupportedContext` when transfer `from != smart_account` or `to == smart_account`).
 - Oracle risk: MVP freshness uses a 5s/ledger approximation of `max_oracle_age_ledgers` (ADR-0004) and the live `OracleQuoted` scenario uses a single Reflector source.
-- Price-jump guard: MVP uses a ratcheting baseline (first amount sets baseline; later amounts may not exceed baseline * (10000 + `price_jump_bps`) / 10000; baseline advances after the per-tx cap and price-jump checks pass, before the budget check). It is not a per-merchant ceiling and not bounded history.
+- Price-jump guard is a global USD baseline ratchet (MVP): an accepted payment can raise the baseline by up to `price_jump_bps`, so a merchant can increase price by `price_jump_bps` per accepted payment. Increases are bounded by the per-tx cap and daily budget. Baseline advances only after per-tx cap and price-jump checks pass (before budget check); denied jumps do not advance it. Not a per-merchant ceiling and not bounded history.
 - `new_merchant_daily_cap_usd` is the legacy field name for the new-merchant per-transaction USD cap (applied when `MerchantConfig.is_new` is true); renaming would break the deployed ABI.
 
 ## Development

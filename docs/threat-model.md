@@ -21,7 +21,7 @@ Status: pre-release draft for testnet/beta. Last reviewed: 2026-12-26.
 |---|---|---|
 | Agent overspend / prompt-injected payment | On-chain per-tx cap, daily budget, velocity, allowlist, pause/revoke | Policy only enforces configured context/rules; misconfiguration can over-permit. |
 | Bad/stale/divergent oracle price | Median-of-sources, staleness max-age, divergence bps checks, fail-closed errors | Freshness uses ledger-age approximation (ADR-0004); single live source in demo. |
-| Price spike / merchant bait-and-switch | Single-baseline price-jump guard and per-tx cap | MVP baseline is not full per-merchant bounded history. |
+| Price spike / merchant bait-and-switch | Global USD baseline price-jump guard, per-tx cap, and daily budget | MVP ratchet allows a merchant to raise price by up to `price_jump_bps` per accepted payment (bounded by per-tx cap and budget); not per-merchant and not bounded history. |
 | Unauthorized admin/config change | No policy admin/upgrade key; smart account is authority | Smart-account integration not fully end-to-end on testnet demo path. |
 | Replay/state corruption | Contract state keyed by smart account + context rule; checked arithmetic | No formal audit; fuzz/property coverage is limited. |
 | Secret leakage | `.env.example` names only; scripts use local Stellar identities; no key printing | Operator can still leak keys outside repo controls. |

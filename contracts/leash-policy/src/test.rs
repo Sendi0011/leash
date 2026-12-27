@@ -561,6 +561,39 @@ fn denies_price_jump_on_amount_spike() {
 }
 
 #[test]
+fn ratchets_price_jump_baseline_on_accepted_payments() {
+    let e = Env::default();
+    let (client, smart_account, token, merchant, r) = setup_pegged(&e);
+    let signers = authed_signers(&e, &smart_account);
+
+    let first = transfer_ctx(&e, &token, &smart_account, &merchant, 5_000_000i128);
+    client.enforce(&first, &signers, &r, &smart_account);
+    assert_eq!(
+        client.get_state(&smart_account, &r.id).baseline_usd_value,
+        5_000_000
+    );
+
+    // +5% is within configured 500 bps and becomes the new baseline.
+    let second = transfer_ctx(&e, &token, &smart_account, &merchant, 5_250_000i128);
+    client.enforce(&second, &signers, &r, &smart_account);
+    assert_eq!(
+        client.get_state(&smart_account, &r.id).baseline_usd_value,
+        5_250_000
+    );
+
+    // Next payment is checked against the ratcheted baseline (5_250_000 * 1.05 = 5_512_500).
+    let denied = transfer_ctx(&e, &token, &smart_account, &merchant, 5_512_501i128);
+    assert_eq!(
+        client.try_enforce(&denied, &signers, &r, &smart_account),
+        Err(Ok(LeashError::PriceJump.into()))
+    );
+    assert_eq!(
+        client.get_state(&smart_account, &r.id).baseline_usd_value,
+        5_250_000
+    );
+}
+
+#[test]
 fn denies_already_installed() {
     let e = Env::default();
     let (client, smart_account, _token, _merchant, r) = setup(&e, 20_000_000, 10, false);
