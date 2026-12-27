@@ -1155,6 +1155,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "leash-smart-account"
+version = "0.1.0"
+dependencies = [
+ "ed25519-dalek",
+ "soroban-sdk",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"

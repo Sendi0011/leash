@@ -2,13 +2,13 @@
 
 On-chain spending policy for AI agents on Stellar.
 
-Leash lets a person or organization give an AI agent permission to pay for things (x402 and MPP endpoints, API calls, services) without handing it a key that can drain the account. The design attaches a Soroban policy contract to a smart account so the limits are enforced in the account's authorization path. On testnet today the policy contract is exercised through `enforce` calls with a synthetic transfer context; see [Project status](#project-status) and [Known limitations](#known-limitations).
+Leash lets a person or organization give an AI agent permission to pay for things (x402 and MPP endpoints, API calls, services) without handing it a key that can drain the account. The design attaches a Soroban policy contract to a smart account so the limits are enforced in the account's authorization path. On testnet today, the policy contract is exercised through `enforce` calls with a synthetic transfer context, and a separate deployed custom smart account gates real native XLM transfers with an account-local spend limit in `__check_auth`; see [Project status](#project-status) and [Known limitations](#known-limitations).
 
 > **Status: pre-release.** Leash is under active development and runs on testnet. Nothing here has been audited. The [status table](#project-status) is the source of truth for what works today.
 >
-> **Proven today:** on testnet, the policy contract's install/enforce/uninstall lifecycle, USD caps, fixed-window budget, allowlist, price-jump guard, velocity, oracle checks, authenticated signer and transfer source binding, and CLI/TypeScript clients calling `enforce` with a synthetic transfer context.
+> **Proven today:** on testnet, the policy contract's install/enforce/uninstall lifecycle, USD caps, fixed-window budget, allowlist, price-jump guard, velocity, oracle checks, authenticated signer and transfer source binding, CLI/TypeScript clients calling `enforce` with a synthetic transfer context, automatic Radar ingest of failed on-chain transactions, and a real native XLM SAC transfer allowed/denied by a deployed smart account's `__check_auth` using an account-local spend limit.
 >
-> **Not yet proven:** a real token transfer gated by a smart account's `__check_auth`, and automatic Radar ingest of failed on-chain transactions. See [Known limitations](#known-limitations).
+> **Not yet proven:** gating a real token transfer through `LeashPolicy::enforce` from a smart account's `__check_auth` (blocked by re-entry; see [ADR 0009](docs/adr/0009-smart-account-gating-feasibility.md)).
 
 ## The problem
 
@@ -24,7 +24,7 @@ A prompt-injected agent that is told "this API now costs 500 USDC" will pay it u
 
 The intended integration is an owner-controlled smart account with the agent registered as a restricted delegated signer, scoped to token transfers and governed by a Leash policy contract. Every authorization the agent signs would then be evaluated by the policy before the account authorizes the transfer.
 
-On testnet today, the deployed policy enforces those checks when `enforce` is called with a non-empty `authenticated_signers` list and a `transfer` context whose `from` equals `smart_account`. `scripts/demo-testnet.sh` and `scripts/client-demo.ts` invoke `enforce` directly with a synthetic transfer context from a classic G account; they do not execute a gated token transfer through a smart account.
+On testnet today, the deployed policy enforces those checks when `enforce` is called with a non-empty `authenticated_signers` list and a `transfer` context whose `from` equals `smart_account`. `scripts/demo-testnet.sh` and `scripts/client-demo.ts` invoke `enforce` directly with a synthetic transfer context from a classic G account; they do not execute a gated token transfer through a smart account. Separately, `contracts/leash-smart-account` (`CA3SA44GKZ2UMBDHUG2ZIE4KE24FWB5EJZWVF2PEHEPDIJZULGGJ53WZ`) verifies an ed25519 agent signature and enforces an account-local `SpendLimit` from `auth_contexts` in `__check_auth`, which gates real native XLM SAC transfers on testnet. It does not call `LeashPolicy::enforce` (see [ADR 0009](docs/adr/0009-smart-account-gating-feasibility.md)).
 
 ```
   Owner ──configures──▶ Leash Policy (per smart account + context rule)
@@ -73,7 +73,8 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) for the design and [WORKFLOW.md](WORKFLOW
 | Testnet deployment | Working |
 | SDK (validation + on-chain client) | Working (16 unit tests + testnet install/enforce/config/uninstall) |
 | Demo scenarios | Working (8 testnet scenarios, synthetic `enforce` context) |
-| Radar (minimal scan + local dashboard) | Working (RPC event scan; local report/state) |
+| Radar (minimal scan + local dashboard) | Working (RPC event scan, failed-tx auto-ingest; local report/state) |
+| Smart-account-gated transfer (account-local limit) | Working (testnet allow + deny via `__check_auth`; not `LeashPolicy::enforce`) |
 | CLI (read-only status/config/state) | Working (minimal) |
 | MCP server (status + radar scan) | Working (minimal, stdio) |
 | Mainnet canary deployment | Planned (gated, see [Mainnet](#mainnet)) |
@@ -91,8 +92,11 @@ Statuses move to "Working" only when the behavior is covered by tests and reprod
 | Testnet | LUSD test SAC (issuer `GCGMMQNOD2TFYIWIL5JY6VKPE6VIBR26N5KYUO3R2L6WIH6OX5B7BRKL`) | `CAEOGPQJ4N6MA2WCMVHCGZFFKV2EOTL3AFLIP6JIYEBUTDQNRTM3OZWH` | `76820c812c62f137ecb95643e9b342868691b166acc7a312a17b7270ca0e20a0` |
 | Testnet | Reflector CEX/DEX feed (read-only dependency, XLM/USD) | `CCYOZJCOPG34LLQQ7N24YXBM7LL62R7ONMZ3G6WZAAYPB5OYKOMJRN63` | external |
 | Testnet | Native XLM SAC (read-only dependency) | `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` | built-in |
+| Testnet | Leash smart account (account-local spend limit) | `CA3SA44GKZ2UMBDHUG2ZIE4KE24FWB5EJZWVF2PEHEPDIJZULGGJ53WZ` | `faa6227af2869d97e2c0c8f94710bd10dd90ad849e1b4c8267ba33c0108c37ac` |
 
-Current policy WASM hash: `44a495a1d8551c4e13cc948a7bf0faee4672c3484cc4a08b64833646a682e99d`; mock oracle WASM hash: `6efbe7010982e456e3d23bb607d31b8ddae1b87ec89579953a29db4314d6d3a7`.
+Current policy WASM hash: `44a495a1d8551c4e13cc948a7bf0faee4672c3484cc4a08b64833646a682e99d`; smart account WASM hash: `e56b89bea234f4a7dfea0d841e55a4fa794e0f5fd62d95123792883c5e4ee9e0`; mock oracle WASM hash: `6efbe7010982e456e3d23bb607d31b8ddae1b87ec89579953a29db4314d6d3a7`.
+
+Verified real transfer flow through the deployed smart account (deployer-controlled signer, `SpendLimit` 10,000,000 stroops): funded 30,000,000 stroops via SAC transfer `4a422c1e148de5ae69cf9868f6aee8db8d4a7ff63b3db29ee57ce1dfbd47b684`; allowed 5,000,000 stroops `66a0e772ca83eceba526e3b7bf0aa54b2462153695e0d99777c8843089647d25` (SUCCESS, ledger 6466979); denied 10,000,001 stroops `16b7ed0a4f662f9e66551e97a10f0a6f9613de05ec185b6d9bafdc79164617b8` (FAILED, ledger 6467313, diagnostic `Error(Auth, InvalidAction)`); post-transfer balance 25,000,000 stroops unchanged by the denial.
 
 Historical deployments and superseded smoke hashes are in [docs/deployments/testnet-v0.1.0.md](docs/deployments/testnet-v0.1.0.md). Verified run logs for the current deployment are in [docs/evidence/](docs/evidence/).
 
@@ -134,7 +138,7 @@ pnpm run radar:serve    # serves local dashboard at http://localhost:8080
 pnpm run mcp            # stdio MCP server (tools: leash_status, leash_scan_radar)
 ```
 
-`leash status` decodes Soroban contract errors (for example `#1 NotInstalled`) instead of printing raw simulation failures. `radar` scans contract events from Soroban RPC (default recent window, or `LEASH_START_LEDGER`), writes `apps/radar/report.json` and `apps/radar/state.json`, and can load `apps/radar/denials.json` (entries with `source` = `simulation` | `failed_tx` | `preflight` | `rpc_scan_unavailable`) to label denials by source. Record denials with `pnpm run leash record-denial simulation 10 <txHash>`. RPC event history is retention-limited and network calls can fail; warnings are recorded in the report. The MCP server exposes the same read-only status and radar scan over stdio for agent clients.
+`leash status` decodes Soroban contract errors (for example `#1 NotInstalled`) instead of printing raw simulation failures. `radar` scans contract events from Soroban RPC (default recent window, or `LEASH_START_LEDGER`), writes `apps/radar/report.json` and `apps/radar/state.json`, and best-effort auto-ingests RPC transactions for failed invoke-host-function txs touching the policy contract (records source `failed_tx`, reason `InvokeHostFunctionFailed`, `code: null`; the host's `InvokeHostFunctionResult` XDR has no contract-error arm). It can also load `apps/radar/denials.json` entries (`simulation` | `failed_tx` | `preflight` | `rpc_scan_unavailable`). Record denials manually with `pnpm run leash record-denial simulation 10 <txHash>`. RPC history is retention-limited and failed-tx error-code decoding is not guaranteed; warnings are recorded in the report. The MCP server exposes the same read-only status and radar scan over stdio for agent clients.
 
 ## Quickstart
 
@@ -181,9 +185,9 @@ Mainnet use follows explicit gates: full test and fuzz suite, a documented threa
 
 ## Known limitations
 
-- Denied payments revert on-chain and emit no contract event. Radar scans on-chain policy events and can label denials from `apps/radar/denials.json` (`simulation`, `failed_tx`, `preflight`) recorded via `pnpm run leash record-denial ...`; it does not auto-ingest failed transactions from RPC yet.
+- Denied payments revert on-chain and emit no contract event. Radar scans on-chain policy events, auto-ingests failed invoke-host-function txs touching the policy contract from RPC (best-effort, recent ledger window), and can label denials from `apps/radar/denials.json` (`simulation`, `failed_tx`, `preflight`) recorded via `pnpm run leash record-denial ...`. Failed-tx errors decode only as `InvokeHostFunctionFailed` with `code: null`.
 - Oracle coverage depends on which feeds exist for an asset on the target network.
-- No real token transfer gated end-to-end on testnet yet. `scripts/smoke-testnet.sh` and `scripts/demo-testnet.sh` use the source identity's classic G account as `smart_account` and call `enforce` with a synthetic transfer context (policy decision only). Denied scenarios fail in simulation and produce no failed on-chain transaction hash.
+- Real gated transfer is proven only for the deployed smart account's account-local `SpendLimit` (`10,000,000` stroops, single cumulative transfer limit), not for full `LeashPolicy::enforce` (USD caps, budget, allowlist, oracle, velocity). `scripts/smoke-testnet.sh` and `scripts/demo-testnet.sh` still use the source identity's classic G account as `smart_account` and call `enforce` with a synthetic transfer context (policy decision only); their denied scenarios fail in simulation and produce no failed on-chain transaction hash. The observed testnet `__check_auth` denial diagnostic was `Error(Auth, InvalidAction)`, not the account's `#[contracterror]` code.
 - Named mock: `contracts/leash-mock-oracle` (`LeashMockOracle`, deployed as mock A and mock B above) is a testnet-only configurable SEP-40 feed used solely for oracle-failure scenarios (stale, divergent, unavailable). It is not a price source and is not for production use. `UsdPegged` headline scenarios and the Reflector XLM/USD scenario use no mock.
 - ABI risk: Leash uses a standalone OZ-shaped `Policy` interface (ADR-0001) because `stellar-accounts 0.8.0` pins `soroban-sdk 28` while this repo pins `30.0.0`. XDR compatibility with a deployed OZ smart account is not yet verified on-chain.
 - Current deployment `CBKPDI3DTIY3S4RHNUOTYQGVRD2Z675ITPBYWTZ2OMPAAYDFURX5OGOC` includes the signer and source-binding checks (`UnauthorizedSigner` for empty `authenticated_signers`, `UnsupportedContext` when transfer `from != smart_account` or `to == smart_account`).
