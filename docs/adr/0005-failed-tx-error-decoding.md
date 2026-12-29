@@ -27,6 +27,10 @@ Horizon fallback is secondary for historical indexing only; RPC transaction stat
 - Indexer stores: tx hash, ledger, status, tx/op result codes, decoded contract error code, source (`onchain`/`preflight`).
 - User-facing denial messages must include reason code and tx hash when on-chain.
 
+## Implementation note (2026-12-27)
+
+Radar now auto-ingests failed invoke-host-function transactions from RPC (best-effort, latest ~50-ledger window) and records `source: "failed_tx"`, `reason: "InvokeHostFunctionFailed"`, `code: null`. Decoded contract error codes from failed tx results are not available because `InvokeHostFunctionResult` XDR has only success-hash/void-error arms (`invokeHostFunctionMalformed`, `invokeHostFunctionTrapped`, `invokeHostFunctionResourceLimitExceeded`, `invokeHostFunctionEntryArchived`, `invokeHostFunctionInsufficientRefundableFee`) and no `ContractError` arm; contract error mapping remains implemented for simulation/preflight and manual records.
+
 ## Sources
 
 - Stellar docs, Read a failed result (FAILED meaning, `resultXdr`, `diagnosticEventsXdr`, contract error extraction). https://developers.stellar.org/docs/build/guides/transactions/submit-transaction-wait
