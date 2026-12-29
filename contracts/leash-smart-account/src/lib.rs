@@ -28,7 +28,7 @@ pub struct LeashSmartAccount;
 #[contractimpl]
 impl LeashSmartAccount {
     pub fn __constructor(e: Env, signer: BytesN<32>, spend_limit: i128) {
-        if spend_limit < 0 {
+        if spend_limit <= 0 {
             panic_with_error!(&e, AccountError::InvalidConfig);
         }
         e.storage().instance().set(&DataKey::Signer, &signer);

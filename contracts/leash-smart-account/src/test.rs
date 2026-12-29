@@ -51,6 +51,30 @@ fn constructor_sets_signer_and_limit() {
 }
 
 #[test]
+#[should_panic(expected = "Error(Contract, #2)")]
+fn constructor_rejects_zero_limit() {
+    let e = Env::default();
+    let key = SigningKey::from_bytes(&[7u8; 32]);
+    let pk = BytesN::from_array(&e, &key.verifying_key().to_bytes());
+    e.register(
+        LeashSmartAccount,
+        LeashSmartAccountArgs::__constructor(&pk, &0_i128),
+    );
+}
+
+#[test]
+#[should_panic(expected = "Error(Contract, #2)")]
+fn constructor_rejects_negative_limit() {
+    let e = Env::default();
+    let key = SigningKey::from_bytes(&[7u8; 32]);
+    let pk = BytesN::from_array(&e, &key.verifying_key().to_bytes());
+    e.register(
+        LeashSmartAccount,
+        LeashSmartAccountArgs::__constructor(&pk, &-1_i128),
+    );
+}
+
+#[test]
 fn allows_signed_transfer_within_limit_and_denies_excess() {
     let e = Env::default();
     let (client, key) = setup(&e, 1000);
