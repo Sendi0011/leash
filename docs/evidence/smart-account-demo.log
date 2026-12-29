@@ -1,0 +1,9 @@
+
+> leash@ demo:smart-account /Users/user/leash
+> node --experimental-strip-types scripts/smart-account-demo.ts
+
+smart_account=CA3SA44GKZ2UMBDHUG2ZIE4KE24FWB5EJZWVF2PEHEPDIJZULGGJ53WZ signer=8cc641ae1ea65c22c85f538f554f27aa80c75e6f558a3b71d2fd641fcebf43f0 spend_limit=10000000
+fund_amount=5000000 tx=1dd5443a936fa3c846388130d2fb6af73f67f2e9c810a889980d1396db536d48 status=SUCCESS
+amount=5000000 tx=f2208b830fe1d91f60f62329cf97309341a7547eed85924995104b08ab048abb status=SUCCESS diagnostic=none
+amount=10000001 tx=ca2a2beef5d7343b06c61cc594bf2ed9834b2a1a191ec7d0345bbf194e6fa75c status=FAILED diagnostic=Error(Contract, #5) | Error(Auth, invalid_action) | Error(Auth, invalid_action)
+final_balance=25000000

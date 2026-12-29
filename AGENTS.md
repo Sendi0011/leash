@@ -36,6 +36,7 @@ stellar keys generate leash --fund --network testnet
 STELLAR_SOURCE_ACCOUNT=leash ./scripts/smoke-testnet.sh
 STELLAR_SOURCE_ACCOUNT=leash ./scripts/demo-testnet.sh
 LEASH_SECRET_KEY="$(stellar keys secret leash -q)" pnpm demo:client
+LEASH_SECRET_KEY="$(stellar keys secret <smart-account-signer-identity> -q)" pnpm demo:smart-account
 ```
 
 ## Tooling
@@ -78,6 +79,7 @@ STELLAR_SOURCE_ACCOUNT=leash ./scripts/deploy-testnet.sh
 STELLAR_SOURCE_ACCOUNT=leash ./scripts/smoke-testnet.sh
 STELLAR_SOURCE_ACCOUNT=leash ./scripts/demo-testnet.sh
 LEASH_SECRET_KEY="$(stellar keys secret leash -q)" pnpm demo:client
+LEASH_SECRET_KEY="$(stellar keys secret <smart-account-signer-identity> -q)" pnpm demo:smart-account
 ```
 
-Expected output: `pnpm demo` prints `allowed: true` (`usdValue: "9004500"`) and `reason: "OracleDivergent"`; `smoke-testnet.sh` prints `Smoke test passed.`; `demo-testnet.sh` prints 8 scenarios and `Demo complete.`; `demo:client` prints install tx, enforce tx, `configured assets: 1`, and uninstall tx. Full logs: [docs/evidence/](docs/evidence/).
+Expected output: `pnpm demo` prints `allowed: true` (`usdValue: "9004500"`) and `reason: "OracleDivergent"`; `smoke-testnet.sh` prints `Smoke test passed.`; `demo-testnet.sh` prints 8 scenarios and `Demo complete.`; `demo:client` prints install tx, enforce tx, `configured assets: 1`, and uninstall tx. `demo:smart-account` requires the secret key matching the deployed smart account's configured signer (or `LEASH_SMART_ACCOUNT_ID` for an account deployed with that signer) and prints `spend_limit=10000000`, one allowed tx (`status=SUCCESS`), one denied tx (`status=FAILED`, `Error(Contract, #5)` and `Error(Auth, invalid_action)`), and `final_balance=25000000`. Full logs: [docs/evidence/](docs/evidence/).

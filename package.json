@@ -8,6 +8,7 @@
     "demo": "node --experimental-strip-types scripts/demo.ts",
     "demo:testnet": "./scripts/demo-testnet.sh",
     "demo:client": "node --experimental-strip-types scripts/client-demo.ts",
+    "demo:smart-account": "node --experimental-strip-types scripts/smart-account-demo.ts",
     "radar": "node --experimental-strip-types scripts/radar.ts scan",
     "radar:serve": "node --experimental-strip-types scripts/radar.ts serve",
     "leash": "node --experimental-strip-types scripts/leash.ts",
