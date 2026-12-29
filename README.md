@@ -1,18 +1,22 @@
-# Leash
+<div align="center">
+  <img src="docs/assets/leash-icon-512.png" width="112" alt="Leash logo">
+  <h1>Leash</h1>
+  <p><strong>On-chain spending policy for AI agents on Stellar.</strong></p>
+  <p>Give an agent room to pay while keeping spending rules on-chain.</p>
+</div>
 
-<img src="docs/assets/leash-icon-512.png" width="96" alt="Leash logo">
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#project-status">Project status</a> ·
+  <a href="#testnet-demo">Testnet demo</a> ·
+  <a href="#known-limitations">Known limitations</a>
+</p>
 
-On-chain spending policy for AI agents on Stellar.
-
-Leash lets a person or organization give an AI agent permission to pay for things (x402 and MPP endpoints, API calls, services) without handing it a key that can drain the account. The design attaches a Soroban policy contract to a smart account so the limits are enforced in the account's authorization path. On testnet today, the policy contract is exercised through `enforce` calls with a synthetic transfer context, and a separate deployed custom smart account gates real native XLM transfers with an account-local per-authorization spend limit in `__check_auth`; see [Project status](#project-status) and [Known limitations](#known-limitations).
-
-**Proven today vs. not yet:** Leash policy contract behavior is exercised on testnet through synthetic transfer contexts. A separate deployed smart account gates real transfers with a per-authorization limit only (no spend history, no recipient/token allowlist, no `LeashPolicy::enforce` call). Full `LeashPolicy::enforce` gating from a smart account is not yet proven.
-
-> **Status: pre-release.** Leash is under active development and runs on testnet. Nothing here has been audited. The [status table](#project-status) is the source of truth for what works today.
+> **Pre-release · Testnet only · Unaudited**
 >
-> **Proven today:** on testnet, the policy contract's install/enforce/uninstall lifecycle, USD caps, fixed-window budget, allowlist, price-jump guard, velocity, oracle checks, authenticated signer and transfer source binding, CLI/TypeScript clients calling `enforce` with a synthetic transfer context, automatic Radar ingest of failed on-chain transactions, and a real native XLM SAC transfer allowed/denied by a deployed smart account's `__check_auth` using an account-local per-authorization spend limit.
->
-> **Not yet proven:** gating a real token transfer through `LeashPolicy::enforce` from a smart account's `__check_auth` (blocked by re-entry; see [ADR 0009](docs/adr/0009-smart-account-gating-feasibility.md)).
+> **Proven:** the policy contract runs through synthetic transfer contexts, and a separate deployed smart account gates real native XLM transfers with an account-local per-authorization limit. **Not yet proven:** gating a real transfer through `LeashPolicy::enforce` from a smart account. The account limit has no spend history or recipient/token allowlist, counts raw token units, and does not call `LeashPolicy::enforce`.
+
+Leash lets a person or organization authorize an AI agent to pay for x402 and MPP endpoints, APIs, and services without giving it an unrestricted account key. The intended design connects a Soroban policy contract to a smart account, where payment limits are checked during authorization. See [Project status](#project-status) and [Known limitations](#known-limitations) for the exact testnet coverage.
 
 ## The problem
 
