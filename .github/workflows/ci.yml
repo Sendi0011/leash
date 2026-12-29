@@ -18,13 +18,13 @@ jobs:
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
-        run: cargo clippy -p leash-core -p leash-policy -p leash-mock-oracle --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
-        run: cargo test -p leash-core -p leash-policy -p leash-mock-oracle
-      - name: Build policy WASM
+        run: cargo test --workspace
+      - name: Build contract WASM
         env:
           STELLAR_CLI_VERSION: "30.0.1"
-        run: cargo build -p leash-policy --target wasm32v1-none --release
+        run: cargo build -p leash-policy -p leash-smart-account --target wasm32v1-none --release
       - name: Dependency policy
         run: |
           cargo install cargo-deny --locked

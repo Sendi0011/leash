@@ -1,6 +1,9 @@
 [advisories]
 version = 2
-ignore = []
+ignore = [
+  { id = "RUSTSEC-2026-0387", reason = "Transitive from pinned soroban-env-host 30.0.1 via elliptic-curve 0.13.8; no compatible upgrade without breaking soroban-sdk =30.0.0." },
+  { id = "RUSTSEC-2026-0620", reason = "AVX-512 backend only; CI builds on stable 1.95.0 without avx512ifma target features, and curve25519-dalek 4.x is pinned by ed25519-dalek 2.2.0." },
+]
 
 [licenses]
 version = 2

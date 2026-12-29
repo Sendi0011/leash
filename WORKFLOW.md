@@ -65,7 +65,7 @@ A change is done when:
 - Rust: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, reproducible WASM build check.
 - TypeScript: strict type-check, lint, unit tests, dependency audit.
 - Dependency policy: `cargo deny check` (advisories, licenses) is configured in `deny.toml`. CI installs `cargo-deny`; when running manually, save output to `docs/evidence/cargo-deny.log`.
-- Fuzz/property: deterministic differential property tests run in `cargo test`. A 60-second libFuzzer smoke (`cd fuzz && cargo +nightly fuzz run amount_to_usd -- -max_total_time=60`) is a manual pre-release check when `cargo-fuzz`/nightly are available; save output to `docs/evidence/fuzz-smoke.log`.
+- Fuzz/property: deterministic differential property tests run in `cargo test`. A 60-second libFuzzer smoke (`cd fuzz && cargo +nightly fuzz run amount_to_usd -- -max_total_time=60`) is a manual pre-release check when `cargo-fuzz`/nightly are available; save output to `docs/evidence/fuzz-smoke.log`. Local run on 2026-12-29: `cargo-fuzz` not installed (`cargo +nightly fuzz --version` unavailable), so no smoke run was performed.
 - Docs link check.
 
 ## Decision records
