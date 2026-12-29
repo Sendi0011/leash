@@ -1,5 +1,7 @@
 # Leash
 
+<img src="docs/assets/leash-icon-512.png" width="96" alt="Leash logo">
+
 On-chain spending policy for AI agents on Stellar.
 
 Leash lets a person or organization give an AI agent permission to pay for things (x402 and MPP endpoints, API calls, services) without handing it a key that can drain the account. The design attaches a Soroban policy contract to a smart account so the limits are enforced in the account's authorization path. On testnet today, the policy contract is exercised through `enforce` calls with a synthetic transfer context, and a separate deployed custom smart account gates real native XLM transfers with an account-local per-authorization spend limit in `__check_auth`; see [Project status](#project-status) and [Known limitations](#known-limitations).
